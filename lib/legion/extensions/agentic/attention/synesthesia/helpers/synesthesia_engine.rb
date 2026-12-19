@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'legion/logging/helper'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,6 +9,7 @@ module Legion
         module Synesthesia
           module Helpers
             class SynesthesiaEngine
+              include Legion::Logging::Helper
               include Constants
 
               attr_reader :mappings, :events
@@ -32,9 +35,8 @@ module Legion
                 @mappings[mapping.id] = mapping
                 prune_mappings! if @mappings.size > MAX_MAPPINGS
 
-                # rubocop:disable-next Legion/HelperMigration/DirectLogging
-                Legion::Logging.debug("[cognitive_synesthesia] mapping registered id=#{mapping.id[0..7]} " \
-                                      "#{source_modality}->#{target_modality} strength=#{strength.round(2)}")
+                log.debug("[cognitive_synesthesia] mapping registered id=#{mapping.id[0..7]} " \
+                          "#{source_modality}->#{target_modality} strength=#{strength.round(2)}")
 
                 { success: true, mapping_id: mapping.id, source_modality: source_modality,
                   target_modality: target_modality }
@@ -55,7 +57,7 @@ module Legion
                 @mappings.each_value(&:decay!)
                 removed = prune_weak_mappings!
 
-                Legion::Logging.debug("[cognitive_synesthesia] decay_mappings! removed=#{removed} remaining=#{@mappings.size}") # rubocop:disable Legion/HelperMigration/DirectLogging
+                log.debug("[cognitive_synesthesia] decay_mappings! removed=#{removed} remaining=#{@mappings.size}")
                 { success: true, mappings_removed: removed, mappings_remaining: @mappings.size }
               end
 
@@ -136,9 +138,8 @@ module Legion
                 @events << event
                 @events.shift while @events.size > MAX_EVENTS
 
-                # rubocop:disable-next Legion/HelperMigration/DirectLogging
-                Legion::Logging.debug("[cognitive_synesthesia] event fired id=#{event.id[0..7]} " \
-                                      "mapping=#{mapping.id[0..7]} intensity=#{intensity.round(2)}")
+                log.debug("[cognitive_synesthesia] event fired id=#{event.id[0..7]} " \
+                          "mapping=#{mapping.id[0..7]} intensity=#{intensity.round(2)}")
                 event
               end
 

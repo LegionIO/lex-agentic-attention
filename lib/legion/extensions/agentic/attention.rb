@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'attention/version'
+require 'legion/extensions/agentic/attention/references'
 require_relative 'attention/focus'
 require_relative 'attention/economy'
 require_relative 'attention/regulation'
@@ -32,21 +33,12 @@ module Legion
       module Attention
         extend Legion::Extensions::Core if Legion::Extensions.const_defined? :Core, false
 
-        def self.remote_invocable?
-          false
-        end
-
-        def self.mcp_tools?
-          false
-        end
-
-        def self.mcp_tools_deferred?
-          false
-        end
-
-        def self.transport_required?
-          false
-        end
+        def self.transport_required? = false
+        def self.skills_required? = false
+        def self.remote_invocable? = false
+        def self.mcp_tools? = false
+        def self.mcp_tools_deferred? = false
+        def self.sticky_tools? = false
       end
     end
   end

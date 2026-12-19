@@ -71,26 +71,26 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Helpers::FocusMana
   describe '#goal_relevance' do
     it 'returns 0.0 with no focus or wonders' do
       signal = { domain: :terraform, salience: 0.5 }
-      expect(manager.goal_relevance(signal)).to eq(0.0)
+      expect(manager.goal_relevance(signal: signal)).to eq(0.0)
     end
 
     it 'returns boost for manually focused domain' do
       manager.focus_on(:terraform)
       signal = { domain: :terraform, salience: 0.5 }
-      expect(manager.goal_relevance(signal)).to be > 0.0
+      expect(manager.goal_relevance(signal: signal)).to be > 0.0
     end
 
     it 'returns relevance for domain matching an active wonder' do
       signal = { domain: :terraform, salience: 0.5 }
       wonders = [{ domain: :terraform, salience: 0.8 }]
-      relevance = manager.goal_relevance(signal, active_wonders: wonders)
+      relevance = manager.goal_relevance(signal: signal, active_wonders: wonders)
       expect(relevance).to be > 0.0
     end
 
     it 'returns 0.0 for non-matching wonder domains' do
       signal = { domain: :terraform, salience: 0.5 }
       wonders = [{ domain: :vault, salience: 0.8 }]
-      relevance = manager.goal_relevance(signal, active_wonders: wonders)
+      relevance = manager.goal_relevance(signal: signal, active_wonders: wonders)
       expect(relevance).to eq(0.0)
     end
 
@@ -98,7 +98,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Helpers::FocusMana
       manager.focus_on(:terraform)
       signal = { domain: :terraform, salience: 0.5 }
       wonders = [{ domain: :terraform, salience: 1.0 }]
-      relevance = manager.goal_relevance(signal, active_wonders: wonders)
+      relevance = manager.goal_relevance(signal: signal, active_wonders: wonders)
       expect(relevance).to be <= 1.0
     end
   end

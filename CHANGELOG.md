@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.10] - 2026-12-18
+### Changed
+- Focus scoring, tagging and goal relevance now accept `signal:`, deduplication accepts `signals:`, and tier selection accepts `score:` with an optional `source_type:`. These helpers tolerate extra context.
+
+### Fixed
+- Load the native logging helper when a standalone focus client filters direct requests.
+
+### Added
+- Rank already authorized references locally with Unicode cues, topic rarity and distinct evidence. Cross-thread references require a matching cue. Only the immediately preceding same-thread episode can supply up to two unmatched IDs for disambiguation.
+
+## [0.1.9] - 2026-12-18
+### Fixed
+- Retain direct human requests at least in the peripheral tier while preserving their measured scores, ambient habituation and spotlight capacity.
+- Deduplicate a repeated exchange within one batch by owner and conversation. Keep separate turns, frames and channels distinct and rank retained signals by score within each tier.
+
 ## [0.1.8] - 2026-10-29
 ### Fixed
 - Preserve principal, channel, and frame identity when deduplicating attention signals.

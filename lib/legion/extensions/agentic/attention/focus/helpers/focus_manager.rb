@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/focus/helpers/focus'
+
 module Legion
   module Extensions
     module Agentic
@@ -38,8 +40,8 @@ module Legion
                 focused?(domain) ? Constants::FOCUS_BOOST : 0.0
               end
 
-              def goal_relevance(signal, active_wonders: [])
-                domain = Focus.extract_domain(signal)
+              def goal_relevance(signal:, active_wonders: [], **)
+                domain = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.extract_domain(signal: signal)
                 base_relevance = focus_boost(domain)
 
                 wonder_relevance = compute_wonder_relevance(signal, active_wonders)
@@ -51,7 +53,7 @@ module Legion
               def compute_wonder_relevance(signal, active_wonders)
                 return 0.0 if active_wonders.empty?
 
-                domain = Focus.extract_domain(signal)
+                domain = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.extract_domain(signal: signal)
                 matching = active_wonders.select { |w| w.is_a?(Hash) && w[:domain] == domain }
                 return 0.0 if matching.empty?
 

@@ -1,5 +1,10 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
+require 'legion/extensions/agentic/attention/focus/helpers/focus'
+require 'legion/extensions/agentic/attention/focus/helpers/focus_manager'
+require 'legion/extensions/agentic/attention/focus/helpers/habituation'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,13 +12,15 @@ module Legion
         module Focus
           module Runners
             module Attention
+              # Standalone clients load the runner without the optional LegionIO host.
+              include Legion::Logging::Helper
               include Legion::Extensions::Helpers::Lex if Legion::Extensions.const_defined?(:Helpers, false) &&
                                                           Legion::Extensions::Helpers.const_defined?(:Lex, false)
 
               def filter_signals(signals: [], active_wonders: [], **)
                 return { filtered: [], spotlight: 0, peripheral: 0, background: 0, dropped: 0 } if signals.empty?
 
-                unique = Helpers::Focus.deduplicate(signals)
+                unique = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.deduplicate(signals: signals)
                 scored = score_all(unique, active_wonders)
                 categorized = categorize(scored)
 
@@ -37,7 +44,7 @@ module Legion
                   manual_focus:       focus_manager.manual_focus,
                   habituated_domains: habituation_model.habituated_domains,
                   habituation_stats:  habituation_model.stats,
-                  capacity:           Helpers::Constants::ATTENTIONAL_CAPACITY,
+                  capacity:           Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::ATTENTIONAL_CAPACITY,
                   focus_count:        focus_manager.manual_focus.size
                 }
               end
@@ -61,27 +68,33 @@ module Legion
               private
 
               def focus_manager
-                @focus_manager ||= Helpers::FocusManager.new
+                @focus_manager ||= Legion::Extensions::Agentic::Attention::Focus::Helpers::FocusManager.new
               end
 
               def habituation_model
-                @habituation_model ||= Helpers::Habituation.new
+                @habituation_model ||= Legion::Extensions::Agentic::Attention::Focus::Helpers::Habituation.new
               end
 
               def score_all(signals, active_wonders)
                 signals.map do |signal|
-                  domain = Helpers::Focus.extract_domain(signal)
+                  domain = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.extract_domain(signal: signal)
                   habituation_model.record(domain)
 
-                  novelty = Helpers::Focus.extract_novelty(signal)
+                  novelty = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.extract_novelty(signal: signal)
                   habituation_model.apply_novelty_reset(domain, novelty: novelty)
 
-                  goal_rel = focus_manager.goal_relevance(signal, active_wonders: active_wonders)
+                  goal_rel = focus_manager.goal_relevance(signal: signal, active_wonders: active_wonders)
                   hab_level = habituation_model.level(domain)
-                  score = Helpers::Focus.score_signal(signal, habituation_level: hab_level, goal_relevance: goal_rel)
-                  tier = Helpers::Focus.attention_tier(score)
+                  score = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.score_signal(
+                    signal: signal, habituation_level: hab_level, goal_relevance: goal_rel
+                  )
+                  tier = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.attention_tier(
+                    score: score, source_type: signal[:source_type]
+                  )
 
-                  Helpers::Focus.tag_signal(signal, attention_score: score, attention_tier: tier)
+                  Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.tag_signal(
+                    signal: signal, attention_score: score, attention_tier: tier
+                  )
                 end
               end
 
@@ -101,16 +114,13 @@ module Legion
               end
 
               def enforce_capacity(categorized)
-                capacity = Helpers::Constants::ATTENTIONAL_CAPACITY
-                spotlight = categorized[:spotlight].sort_by { |s| -(s[:attention_score] || 0) }
-                categorized[:spotlight] = spotlight
-
-                if spotlight.size > capacity
-                  overflow = spotlight[capacity..]
-                  categorized[:spotlight] = spotlight.first(capacity)
-                  categorized[:peripheral].concat(overflow)
-                end
-                categorized[:peripheral].sort_by! { |s| -(s[:attention_score] || 0) }
+                capacity = Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::ATTENTIONAL_CAPACITY
+                spotlight = categorized[:spotlight]
+                spotlight.sort_by! { |signal| -(signal[:attention_score] || 0) }
+                overflow = spotlight.slice!(capacity..) || []
+                overflow.each { |signal| signal[:attention_tier] = :peripheral }
+                categorized[:peripheral].concat(overflow)
+                categorized[:peripheral].sort_by! { |signal| -(signal[:attention_score] || 0) }
 
                 categorized
               end

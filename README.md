@@ -5,7 +5,7 @@ Domain consolidation gem for attention, perception, and signal processing. Bundl
 ## Overview
 
 **Gem**: `lex-agentic-attention`
-**Version**: 0.1.8
+**Version**: 0.1.10
 **Namespace**: `Legion::Extensions::Agentic::Attention`
 
 ## Sub-Modules
@@ -57,6 +57,12 @@ gem 'lex-agentic-attention'
 
 ## Usage
 
+Focus keeps each `:human_direct` request in the spotlight or peripheral output even
+when its measured attention score falls through habituation. Ambient signals
+still pass through the usual thresholds. Within a batch, the first direct
+signal for each owner, conversation and exchange wins. Distinct exchanges can
+repeat the same words. Callers own replay protection across batches.
+
 ```ruby
 require 'legion/extensions/agentic/attention'
 
@@ -76,6 +82,37 @@ spotlight.register_target(label: 'critical_alert', domain: :safety, salience: 0.
 spotlight.focus_spotlight(target_id: '<id>')
 spotlight.release_spotlight
 ```
+
+### Choosing references for a conversation
+
+Pass facts and hypotheses for one authorized agent, person and project, newest
+first. Supply only IDs grounded in the immediately preceding episode of this
+conversation. Leave `recent_ids` empty for new threads or missing evidence.
+The caller authenticates the person and performs consent, visibility, and deletion
+checks before selection and again before using the result.
+
+```ruby
+require 'legion/extensions/agentic/attention/references'
+
+cues = Legion::Extensions::Agentic::Attention.reference_cues(content: 'Could we revisit the migration rollback?')
+ids = Legion::Extensions::Agentic::Attention.rank_references(
+  candidates: facts + hypotheses, cues: cues, recent_ids: current_thread_ids, limit: 6
+)
+```
+
+Each candidate has a 64-character lowercase hexadecimal `id` and a `topic` or
+`value`. Optional fields include `cues`, `evidence_ids`, `source` and `reason`.
+Unicode normalization and case folding handle alternate spellings of the
+same characters. Adjacent character pairs support scripts that commonly omit
+word spaces. Distinctive terms and topic matches carry more weight. Thread
+recency, established evidence, explicit source, distinct support and original
+order break ties. Conflicting copies of the same ID are excluded.
+
+The result contains at most ten IDs. Cross-thread references require a matching
+cue. Up to two verified same-thread IDs can still help resolve “what about that
+one?” when the wording or language changes. Recency cannot prove equivalence
+or confirm a hypothesis. Cues contain words from the input and must stay local.
+Neither method retains state, logs content, invokes a model or sends data.
 
 ## Development
 
