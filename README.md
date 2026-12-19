@@ -92,10 +92,10 @@ The caller authenticates the person and performs consent, visibility, and deleti
 checks before selection and again before using the result.
 
 ```ruby
-require 'legion/extensions/agentic/attention/references'
+require 'legion/extensions/agentic/attention/helpers/references'
 
-cues = Legion::Extensions::Agentic::Attention.reference_cues(content: 'Could we revisit the migration rollback?')
-ids = Legion::Extensions::Agentic::Attention.rank_references(
+cues = Legion::Extensions::Agentic::Attention::Helpers::References.reference_cues(content: 'Could we revisit the migration rollback?')
+ids = Legion::Extensions::Agentic::Attention::Helpers::References.rank_references(
   candidates: facts + hypotheses, cues: cues, recent_ids: current_thread_ids, limit: 6
 )
 ```
@@ -104,7 +104,9 @@ Each candidate has a 64-character lowercase hexadecimal `id` and a `topic` or
 `value`. Optional fields include `cues`, `evidence_ids`, `source` and `reason`.
 Unicode normalization and case folding handle alternate spellings of the
 same characters. Adjacent character pairs support scripts that commonly omit
-word spaces. Distinctive terms and topic matches carry more weight. Thread
+word spaces. Each distinct matching term contributes only its strongest field
+weight. A term repeated in the topic, stored cues and value therefore counts
+once. Rarer terms carry more weight across the authorized records. Thread
 recency, established evidence, explicit source, distinct support and original
 order break ties. Conflicting copies of the same ID are excluded.
 
@@ -113,6 +115,27 @@ cue. Up to two verified same-thread IDs can still help resolve “what about tha
 one?” when the wording or language changes. Recency cannot prove equivalence
 or confirm a hypothesis. Cues contain words from the input and must stay local.
 Neither method retains state, logs content, invokes a model or sends data.
+
+### Reference settings
+
+Configure `extensions.agentic.attention.references`. The helper reads the native
+settings on each call. A standalone caller can require the helper directly.
+Missing keys use the same defaults as a hosted extension. Invalid values raise
+`ArgumentError` with the offending setting. This local helper registers no jobs,
+routes, timers or subscriptions.
+
+| Setting | Default | Accepted values |
+| --- | --- | --- |
+| `max_references` | 10 | Integer from 1 to 10. The caller's `limit:` can reduce it further. |
+| `max_cues` | 64 | Integer from 1 to 64. Truncation retains both ends of the input. |
+| `max_recent` | 2 | Integer from 0 to 2. Zero disables recent-ID fallback. |
+| `max_bytes` | 8192 | Integer from 1 to 8192 for each input text field. |
+| `field_weights` | `{ topic: 3, cues: 2, value: 1 }` | Integer weights from 1 to 100. Each field can be set separately. |
+| `stop_words` | Multilingual list in [settings.rb](lib/legion/extensions/agentic/attention/settings.rb) | Array of nonblank UTF-8 strings up to 64 bytes. An empty array clears the list. |
+
+The 64-character ID format, invalidation rules, Unicode segmentation, and
+Memory's six-cue record format stay fixed. The helper requires
+`legion-settings` 1.4.5 or later for nested defaults.
 
 ## Development
 

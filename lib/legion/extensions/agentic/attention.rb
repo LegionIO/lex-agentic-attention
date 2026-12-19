@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'attention/version'
-require 'legion/extensions/agentic/attention/references'
+require 'legion/extensions/agentic/attention/settings'
 require_relative 'attention/focus'
 require_relative 'attention/economy'
 require_relative 'attention/regulation'

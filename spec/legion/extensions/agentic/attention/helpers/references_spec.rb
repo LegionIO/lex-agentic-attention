@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require 'legion/extensions/agentic/attention/references'
+require 'legion/extensions/agentic/attention/helpers/references'
 
-RSpec.describe Legion::Extensions::Agentic::Attention do
+RSpec.describe Legion::Extensions::Agentic::Attention::Helpers::References do
   def digest(number)
     format('%064x', number)
   end
@@ -18,9 +18,99 @@ RSpec.describe Legion::Extensions::Agentic::Attention do
 
   private :digest, :reference, :ranked
 
+  around do |example|
+    extensions = Legion::Settings[:extensions]
+    present = extensions.key?(:agentic)
+    previous = extensions[:agentic]
+    extensions[:agentic] = { attention: {} }
+    example.run
+  ensure
+    if present
+      extensions[:agentic] = previous
+    else
+      extensions.delete(:agentic)
+    end
+  end
+
+  it 'keeps selection on the helper with no entry point wrappers or retained data' do
+    expect(Legion::Extensions::Agentic::Attention).not_to respond_to(:reference_cues)
+    expect(Legion::Extensions::Agentic::Attention).not_to respond_to(:rank_references)
+    expect(Legion::Extensions::Agentic::Attention.const_defined?(:References, false)).to be(false)
+    expect(described_class.instance_variables).to be_empty
+    expect(described_class.settings).to equal(Legion::Settings[:extensions][:agentic][:attention])
+  end
+
+  describe 'extension settings' do
+    let(:configured) { Legion::Settings[:extensions][:agentic][:attention] }
+
+    it 'uses the same defaults before and after the host supplies them' do
+      defaults = Legion::Extensions::Agentic::Attention.default_settings
+      expect(defaults.fetch(:references)).to include(max_references: 10, max_cues: 64, max_recent: 2, max_bytes: 8192)
+      initial = described_class.reference_cues(content: 'How about release rollback?')
+      expect(initial).to eq(%w[release rollback])
+      expect(configured).to be_empty
+      configured.merge!(defaults)
+      expect(described_class.reference_cues(content: 'How about release rollback?')).to eq(initial)
+    end
+
+    it 'reads fresh partial settings without changing them or accepting override keywords' do
+      configured[:references] = { max_cues: 3, max_bytes: 40 }.freeze
+      text = 'alpha beta gamma delta'
+      expect(described_class.reference_cues(content: text, max_cues: 1)).to eq(%w[alpha beta delta])
+      expect(described_class.reference_cues(content: 'é' * 21)).to eq([])
+      configured[:references] = { max_cues: 1 }
+      expect(described_class.reference_cues(content: text)).to eq(%w[alpha])
+    end
+
+    it 'limits both references and recent context without spilling in older IDs' do
+      rows = Array.new(12) { |index| reference(index) }
+      recent = [digest(9), digest(8), digest(7)]
+      expect(ranked(rows, content: 'service', limit: 50).size).to eq(10)
+      configured[:references] = { max_references: 3, max_recent: 1 }
+      expect(ranked(rows, content: 'service', limit: 50).size).to eq(3)
+      expect(ranked(rows, content: 'service', limit: 2).size).to eq(2)
+      expect(ranked(rows, content: 'What about that?', recent_ids: recent)).to eq([digest(9)])
+      configured[:references] = { max_recent: 0 }
+      expect(ranked(rows, content: 'What about that?', recent_ids: recent)).to be_empty
+    end
+
+    it 'replaces the default stop words and normalizes configured vocabulary' do
+      configured[:references] = { stop_words: %w[ＦＯＣＵＳ Straße] }
+      expect(described_class.reference_cues(content: 'HOW focus STRASSE backup')).to eq(%w[how backup])
+      configured[:references] = { stop_words: [] }
+      expect(described_class.reference_cues(content: 'how focus')).to eq(%w[how focus])
+    end
+
+    it 'counts a cue once at the strongest configured field weight, regardless of repeats or order' do
+      rows = [
+        reference(1, value: 'disk'),
+        reference(2, topic: 'disk', cues: %w[disk disk], value: 'disk disk'),
+        reference(3, topic: 'disk')
+      ]
+      expect(ranked(rows, content: 'disk')).to eq([digest(2), digest(3), digest(1)])
+      configured[:references] = { field_weights: { value: 5 } }
+      expect(ranked(rows, content: 'disk')).to eq([digest(1), digest(2), digest(3)])
+      expect(configured[:references][:field_weights]).to eq(value: 5)
+    end
+
+    it 'rejects invalid limits, field weights and vocabulary before processing content' do
+      invalid = [
+        nil, { max_cues: -1 }, { max_cues: 1.5 }, { max_cues: 65 },
+        { max_references: '2' }, { max_references: 11 }, { max_recent: 3 }, { max_recent: -1 },
+        { max_bytes: 0 }, { max_bytes: 8193 }, { field_weights: [] }, { field_weights: { topic: 0 } },
+        { field_weights: { value: Float::NAN } }, { stop_words: 'input' }, { stop_words: [''] }, { stop_words: [nil] }
+      ]
+      invalid.each do |policy|
+        configured[:references] = policy
+        expect { described_class.reference_cues(content: 'release') }.to raise_error(ArgumentError, /references/)
+        expect { described_class.rank_references(candidates: [], cues: [], limit: 1) }.to raise_error(ArgumentError, /references/)
+      end
+    end
+  end
+
   it 'accepts extra turn context in both selection stages' do
-    cues = Legion::Extensions::Agentic::Attention::References.cues(content: 'rollback', exchange_id: 'turn')
-    ids = Legion::Extensions::Agentic::Attention::References.rank(
+    cues = described_class.reference_cues(content: 'rollback', exchange_id: 'turn')
+    ids = described_class.rank_references(
       candidates: [reference(1, topic: 'rollback')], cues: cues, limit: 2, recent_ids: [], exchange_id: 'turn'
     )
     expect(ids).to eq([digest(1)])
@@ -30,6 +120,11 @@ RSpec.describe Legion::Extensions::Agentic::Attention do
     it 'uses normalized Unicode including combining marks, mixed widths and unsegmented text' do
       result = described_class.reference_cues(content: "ＲＯＬＬＢＡＣＫ re\u0301sume\u0301 Straße 备份策略")
       expect(result).to include('rollback', 'résumé', 'strasse', '备份', '策略')
+    end
+
+    it 'keeps the stored cue size limit in bytes after normalization' do
+      fitting = 'é' * 32
+      expect(described_class.reference_cues(content: "#{fitting} #{fitting}a")).to eq([fitting])
     end
 
     it 'keeps the end of a long turn, drops repeated terms and limits input and output' do
@@ -44,6 +139,12 @@ RSpec.describe Legion::Extensions::Agentic::Attention do
   end
 
   describe '.rank_references' do
+    it 'reads at most six stored cues per record even when more query cues are allowed' do
+      padding = Array.new(5, 'baseline')
+      rows = [reference(1, cues: padding + %w[rollback]), reference(2, cues: padding + %w[service rollback])]
+      expect(ranked(rows, content: 'rollback')).to eq([digest(1)])
+    end
+
     it 'finds older specific topics across the whole authorized candidate set' do
       candidates = Array.new(200) { |n| reference(n, topic: 'release') }
       candidates << reference(888, topic: 'rollback')
