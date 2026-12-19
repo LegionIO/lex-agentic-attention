@@ -6,7 +6,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Client do
   it 'initializes with default focus manager and habituation model' do
     status = client.attention_status
     expect(status[:manual_focus]).to eq({})
-    expect(status[:capacity]).to eq(Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::ATTENTIONAL_CAPACITY)
+    expect(status[:capacity]).to eq(Legion::Extensions::Agentic::Attention.default_settings[:focus][:capacity])
   end
 
   it 'includes the Attention runner' do

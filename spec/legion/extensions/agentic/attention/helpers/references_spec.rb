@@ -43,6 +43,16 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Helpers::References do
   describe 'extension settings' do
     let(:configured) { Legion::Settings[:extensions][:agentic][:attention] }
 
+    it 'reserves only the configured share for unmatched recent references' do
+      rows = [reference(1), reference(2), reference(3, topic: 'unrelated')]
+      configured[:references] = { recent_share: 0.5 }
+      expect(ranked(rows, content: 'service', limit: 2, recent_ids: [digest(3)])).to eq([digest(1), digest(3)])
+      configured[:references][:recent_share] = 0
+      expect(ranked(rows, content: 'service', limit: 2, recent_ids: [digest(3)])).to eq([digest(1), digest(2)])
+      configured[:references][:recent_share] = 1.1
+      expect { ranked(rows, content: 'service') }.to raise_error(ArgumentError, /recent_share/)
+    end
+
     it 'uses the same defaults before and after the host supplies them' do
       defaults = Legion::Extensions::Agentic::Attention.default_settings
       expect(defaults.fetch(:references)).to include(max_references: 10, max_cues: 64, max_recent: 2, max_bytes: 8192)

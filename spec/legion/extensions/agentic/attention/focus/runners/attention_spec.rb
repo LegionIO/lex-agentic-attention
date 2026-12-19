@@ -152,7 +152,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Runners::Attention
     it 'enforces attentional capacity' do
       signals = Array.new(10) { |i| { salience: 0.9, domain: :"domain_#{i}", novelty: 0.9 } }
       result = client.filter_signals(signals: signals)
-      expect(result[:spotlight]).to be <= Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::ATTENTIONAL_CAPACITY
+      expect(result[:spotlight]).to be <= Legion::Extensions::Agentic::Attention.default_settings[:focus][:capacity]
     end
 
     it 'habituates repeated domain signals' do
@@ -177,7 +177,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Runners::Attention
       status = client.attention_status
       expect(status[:manual_focus]).to eq({})
       expect(status[:habituated_domains]).to eq([])
-      expect(status[:capacity]).to eq(Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::ATTENTIONAL_CAPACITY)
+      expect(status[:capacity]).to eq(Legion::Extensions::Agentic::Attention.default_settings[:focus][:capacity])
       expect(status[:focus_count]).to eq(0)
     end
   end

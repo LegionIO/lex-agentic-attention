@@ -116,6 +116,26 @@ one?” when the wording or language changes. Recency cannot prove equivalence
 or confirm a hypothesis. Cues contain words from the input and must stay local.
 Neither method retains state, logs content, invokes a model or sends data.
 
+### Focus settings
+
+Set any subset under `extensions.agentic.attention.focus`. Each batch validates one
+snapshot before recording exposure. A lower capacity affects the next batch or
+manual focus request. Existing manual focus entries remain available for release.
+
+| Setting | Default |
+| --- | --- |
+| `capacity`, `max_manual_focus` | 7, 3 |
+| `weights.intrinsic`, `weights.goal_relevance`, `weights.novelty`, `weights.habituation` | 0.3, 0.3, 0.2, 0.2 |
+| `spotlight_threshold`, `peripheral_threshold`, `background_threshold` | 0.7, 0.4, 0.2 |
+| `focus_boost`, `wonder_weight`, `default_wonder_salience` | 0.3, 0.5, 0.5 |
+| `habituation_rate`, `habituation_decay`, `habituation_ceiling`, `habituated_threshold` | 0.15, 0.05, 0.95, 0.5 |
+| `default_novelty`, `novelty_reset_threshold`, `novelty_reset_factor` | 0.5, 0.5, 0.3 |
+
+Capacities are nonnegative integers. Other values are finite numbers between
+zero and one. Background cannot exceed peripheral, and peripheral cannot exceed
+spotlight. Scores stay within zero and one. Direct human requests stay visible
+even below the configured peripheral threshold.
+
 ### Reference settings
 
 Configure `extensions.agentic.attention.references`. The helper reads the native
@@ -129,6 +149,7 @@ routes, timers or subscriptions.
 | `max_references` | 10 | Integer from 1 to 10. The caller's `limit:` can reduce it further. |
 | `max_cues` | 64 | Integer from 1 to 64. Truncation retains both ends of the input. |
 | `max_recent` | 2 | Integer from 0 to 2. Zero disables recent-ID fallback. |
+| `recent_share` | 1/3 | Fraction of available slots to reserve for unmatched same-thread references, rounded down. Zero reserves none. |
 | `max_bytes` | 8192 | Integer from 1 to 8192 for each input text field. |
 | `field_weights` | `{ topic: 3, cues: 2, value: 1 }` | Integer weights from 1 to 100. Each field can be set separately. |
 | `stop_words` | Multilingual list in [settings.rb](lib/legion/extensions/agentic/attention/settings.rb) | Array of nonblank UTF-8 strings up to 64 bytes. An empty array clears the list. |

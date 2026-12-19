@@ -15,7 +15,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Helpers::Habituati
     end
 
     it 'caps at HABITUATION_CEILING' do
-      ceiling = Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::HABITUATION_CEILING
+      ceiling = Legion::Extensions::Agentic::Attention.default_settings[:focus][:habituation_ceiling]
       20.times { model.record(:terraform) }
       expect(model.level(:terraform)).to be <= ceiling
     end

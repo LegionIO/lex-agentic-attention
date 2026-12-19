@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'legion/extensions/agentic/attention/focus/helpers/constants'
+require 'legion/extensions/agentic/attention/helpers/focus_settings'
 
 module Legion
   module Extensions
@@ -11,14 +11,14 @@ module Legion
             module Focus
               module_function
 
-              def score_signal(signal:, habituation_level: 0.0, goal_relevance: 0.0, **)
+              def score_signal(signal:, habituation_level: 0.0, goal_relevance: 0.0,
+                               policy: Legion::Extensions::Agentic::Attention::Helpers::FocusSettings.current, **)
                 intrinsic = extract_salience(signal: signal)
-                novelty = extract_novelty(signal: signal)
+                novelty = extract_novelty(signal: signal, policy: policy)
+                weights = policy[:weights]
 
-                weighted = (intrinsic * Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::INTRINSIC_WEIGHT) +
-                           (goal_relevance * Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::GOAL_RELEVANCE_WEIGHT) +
-                           (novelty * Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::NOVELTY_WEIGHT) +
-                           ((1.0 - habituation_level) * Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::HABITUATION_WEIGHT)
+                weighted = (intrinsic * weights[:intrinsic]) + (goal_relevance * weights[:goal_relevance]) +
+                           (novelty * weights[:novelty]) + ((1.0 - habituation_level) * weights[:habituation])
 
                 weighted.clamp(0.0, 1.0)
               end
@@ -29,10 +29,10 @@ module Legion
                 signal[:salience] || signal[:attention_score] || 0.0
               end
 
-              def extract_novelty(signal:, **)
-                return 0.5 unless signal.is_a?(Hash)
+              def extract_novelty(signal:, policy: Legion::Extensions::Agentic::Attention::Helpers::FocusSettings.current, **)
+                return policy[:default_novelty] unless signal.is_a?(Hash)
 
-                signal[:novelty] || 0.5
+                signal[:novelty] || policy[:default_novelty]
               end
 
               def extract_domain(signal:, **)
@@ -47,12 +47,12 @@ module Legion
                 signal.merge(attention_score: attention_score, attention_tier: attention_tier)
               end
 
-              def attention_tier(score:, source_type: nil, **)
-                return :spotlight if score >= 0.7
+              def attention_tier(score:, source_type: nil, policy: Legion::Extensions::Agentic::Attention::Helpers::FocusSettings.current, **)
+                return :spotlight if score >= policy[:spotlight_threshold]
                 # Familiarity can lower priority without obscuring a direct request.
-                return :peripheral if score >= 0.4 || source_type == :human_direct
+                return :peripheral if score >= policy[:peripheral_threshold] || source_type == :human_direct
 
-                score >= Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::BACKGROUND_THRESHOLD ? :background : :filtered
+                score >= policy[:background_threshold] ? :background : :filtered
               end
 
               def deduplicate(signals:, **)

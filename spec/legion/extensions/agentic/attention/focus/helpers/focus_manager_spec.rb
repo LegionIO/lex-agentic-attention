@@ -20,7 +20,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Helpers::FocusMana
     end
 
     it 'returns :capacity_full when max is reached' do
-      Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::MAX_MANUAL_FOCUS.times do |i|
+      Legion::Extensions::Agentic::Attention.default_settings[:focus][:max_manual_focus].times do |i|
         manager.focus_on(:"domain_#{i}")
       end
       expect(manager.focus_on(:overflow)).to eq(:capacity_full)
@@ -59,7 +59,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Helpers::FocusMana
     it 'returns FOCUS_BOOST for focused domains' do
       manager.focus_on(:terraform)
       expect(manager.focus_boost(:terraform)).to eq(
-        Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::FOCUS_BOOST
+        Legion::Extensions::Agentic::Attention.default_settings[:focus][:focus_boost]
       )
     end
 

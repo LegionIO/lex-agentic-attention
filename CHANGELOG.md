@@ -2,6 +2,7 @@
 
 ## [0.1.10] - 2026-12-18
 ### Changed
+- Read focus capacity, scoring weights, tier thresholds, novelty and habituation from `extensions.agentic.attention.focus` once per input batch. Configure the share of ranked slots reserved for recent context with `references.recent_share`.
 - Move reference selection to `Legion::Extensions::Agentic::Attention::Helpers::References`. The helper accepts the same keywords and returns cues or opaque IDs without retaining conversation state.
 - Configure reference budgets, stop words and field weights under `extensions.agentic.attention.references`. A repeated term counts once at its strongest field weight. Require `legion-settings` 1.4.5 for nested defaults.
 - Focus scoring, tagging and goal relevance now accept `signal:`, deduplication accepts `signals:`, and tier selection accepts `score:` with an optional `source_type:`. These helpers tolerate extra context.

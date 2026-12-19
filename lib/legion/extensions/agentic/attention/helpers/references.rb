@@ -46,7 +46,7 @@ module Legion
               recent = recent_ids.first(policy[:max_recent]) & rows.map { |row| row[:id] }
               matches = rows.map { |row| matching_terms(row: row, query: query, policy: policy) }
               ranked = ranked_ids(rows: rows, matches: matches, recent: recent)
-              select_ids(ranked: ranked, recent: recent, limit: [limit, policy[:max_references]].min)
+              select_ids(ranked: ranked, recent: recent, limit: [limit, policy[:max_references]].min, recent_share: policy[:recent_share])
             end
 
             # Standalone callers can load this helper before host defaults are merged.
@@ -62,20 +62,26 @@ module Legion
 
                 raise ArgumentError, "references.#{key} must be an integer in #{minimum}..#{maximum}"
               end
-              weights = policy[:field_weights]
-              raise ArgumentError, 'references.field_weights must be a hash' unless weights.is_a?(Hash)
+              share = policy[:recent_share]
+              raise ArgumentError, 'references.recent_share must be a fraction' unless share.is_a?(Numeric) && share.real? && share.between?(0, 1)
 
-              defaults[:references][:field_weights].each_key do |field|
-                next if weights[field].is_a?(Integer) && weights[field].between?(1, 100)
-
-                raise ArgumentError, "references.field_weights.#{field} must be an integer in 1..100"
-              end
+              validate_weights!(weights: policy[:field_weights], fields: defaults[:references][:field_weights].keys)
               words = policy[:stop_words]
               unless words.is_a?(Array) && words.all? { |word| usable_text?(text: word, max_bytes: CUE_BYTES) }
                 raise ArgumentError, 'references.stop_words must be an array of nonblank UTF-8 words of up to 64 bytes'
               end
 
               policy.merge(stop_words: words.to_set { |word| normalize(text: word) })
+            end
+
+            def self.validate_weights!(weights:, fields:, **)
+              raise ArgumentError, 'references.field_weights must be a hash' unless weights.is_a?(Hash)
+
+              fields.each do |field|
+                next if weights[field].is_a?(Integer) && weights[field].between?(1, 100)
+
+                raise ArgumentError, "references.field_weights.#{field} must be an integer in 1..100"
+              end
             end
 
             def self.normalize(text:, **)
@@ -151,11 +157,11 @@ module Legion
               ranked.sort_by { |item| item.drop(1) }.map(&:first)
             end
 
-            def self.select_ids(ranked:, recent:, limit:, **)
+            def self.select_ids(ranked:, recent:, limit:, recent_share:, **)
               # A pronoun can refer back to the immediate episode. Never fill
               # unused slots with an unrelated fact from a different conversation.
               fallback = recent - ranked
-              reserve = [fallback.size, limit / 3].min
+              reserve = [fallback.size, (limit * recent_share).floor].min
               (ranked.first(limit - reserve) + fallback).first(limit).map(&:dup)
             end
           end

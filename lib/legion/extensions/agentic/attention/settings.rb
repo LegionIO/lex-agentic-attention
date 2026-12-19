@@ -6,11 +6,20 @@ module Legion
       module Attention
         def self.default_settings(**)
           {
+            focus:      {
+              capacity: 7, max_manual_focus: 3,
+              weights: { intrinsic: 0.3, goal_relevance: 0.3, novelty: 0.2, habituation: 0.2 },
+              spotlight_threshold: 0.7, peripheral_threshold: 0.4, background_threshold: 0.2,
+              default_novelty: 0.5, focus_boost: 0.3, wonder_weight: 0.5, default_wonder_salience: 0.5,
+              habituation_rate: 0.15, habituation_decay: 0.05, habituation_ceiling: 0.95,
+              habituated_threshold: 0.5, novelty_reset_threshold: 0.5, novelty_reset_factor: 0.3
+            },
             references: {
               max_references: 10,
               max_cues:       64,
               max_recent:     2,
               max_bytes:      8192,
+              recent_share:   1.0 / 3,
               field_weights:  { topic: 3, cues: 2, value: 1 },
               stop_words:     %w[
                 about again am an and any are as at be can could did do for from have help how if in is it like me my
