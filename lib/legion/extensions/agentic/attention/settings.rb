@@ -1,9 +1,13 @@
 # frozen_string_literal: true
 
+require 'legion/settings'
+
 module Legion
   module Extensions
     module Agentic
       module Attention
+        extend Legion::Settings::Helper
+
         def self.default_settings(**)
           {
             focus:      {
@@ -43,3 +47,8 @@ module Legion
     end
   end
 end
+
+# GAIA and standalone clients can load these helpers before host discovery.
+Legion::Settings.get.load_module_settings(
+  extensions: { agentic: { attention: Legion::Extensions::Agentic::Attention.default_settings } }
+)

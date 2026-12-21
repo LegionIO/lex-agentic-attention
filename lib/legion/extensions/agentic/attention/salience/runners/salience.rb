@@ -12,22 +12,19 @@ module Legion
         module Salience
           module Runners
             module Salience
-              include Legion::Logging::Helper
-              # Standalone clients can load this runner without the LegionIO host.
-              include Legion::Extensions::Helpers::Lex if Legion::Extensions.const_defined?(:Helpers, false) &&
-                                                          Legion::Extensions::Helpers.const_defined?(:Lex, false)
+              extend self
 
-              MAP_INIT_LOCK = Mutex.new
-              private_constant :MAP_INIT_LOCK
+              include Legion::Logging::Helper
 
               def compute_salience(tick_results: {}, **)
                 integrated = Legion::Extensions::Agentic::Attention::Salience::Helpers::SignalIntegrator.integrate(tick_results: tick_results)
-                salience_map.update(integrated)
+                salience_map.update(integrated_signals: integrated)
 
                 log.debug("[salience] compute: overall=#{salience_map.overall_salience.round(3)} " \
                           "urgency=#{salience_map.urgency_level} dominant=#{salience_map.dominant_source}")
 
                 {
+                  success:         true,
                   overall:         salience_map.overall_salience,
                   urgency:         salience_map.urgency_level,
                   dominant_source: salience_map.dominant_source,
@@ -41,6 +38,7 @@ module Legion
               def salience_status(**)
                 log.debug("[salience] status: urgency=#{salience_map.urgency_level} trend=#{salience_map.salience_trend}")
                 {
+                  success:        true,
                   overall:        salience_map.overall_salience,
                   urgency:        salience_map.urgency_level,
                   dominant:       salience_map.dominant_source,
@@ -53,15 +51,16 @@ module Legion
               def salience_for(source:, **)
                 data = salience_map.current_map[source]
                 log.debug("[salience] salience_for: source=#{source} salience=#{data || 0.0}")
-                { source: source, salience: data || 0.0, urgency: salience_map.urgency_level }
+                { success: true, source: source, salience: data || 0.0, urgency: salience_map.urgency_level }
               end
 
               def salience_history(limit: 10, **)
-                { entries: salience_map.history.last(limit) }
+                { success: true, entries: salience_map.history.last(limit) }
               end
 
               def salience_stats(**)
                 {
+                  success:        true,
                   overall:        salience_map.overall_salience,
                   baseline:       salience_map.baseline,
                   urgency:        salience_map.urgency_level,
@@ -74,8 +73,10 @@ module Legion
 
               private
 
-              def salience_map(**)
-                @salience_map || MAP_INIT_LOCK.synchronize do
+              # Serialize first access only. Each client and runner host owns its own state.
+              init_lock = Mutex.new
+              define_method(:salience_map) do |**|
+                @salience_map || init_lock.synchronize do
                   @salience_map ||= Legion::Extensions::Agentic::Attention::Salience::Helpers::SalienceMap.new
                 end
               end

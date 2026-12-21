@@ -12,13 +12,9 @@ module Legion
         module Blink
           module Runners
             module AttentionalBlink
-              include Legion::Logging::Helper
-              # Standalone clients can load this runner without the LegionIO host.
-              include Legion::Extensions::Helpers::Lex if Legion::Extensions.const_defined?(:Helpers, false) &&
-                                                          Legion::Extensions::Helpers.const_defined?(:Lex, false)
+              extend self
 
-              ENGINE_INIT_LOCK = Mutex.new
-              private_constant :ENGINE_INIT_LOCK
+              include Legion::Logging::Helper
 
               def submit_stimulus(stimulus_type:, content:, salience: 0.5, **)
                 stimulus = engine.submit_stimulus(
@@ -39,8 +35,7 @@ module Legion
               end
 
               def force_blink(duration: nil, **)
-                d = duration || Legion::Extensions::Agentic::Attention::Blink::Helpers::Constants::DEFAULT_BLINK_DURATION
-                result = engine.force_blink!(duration: d)
+                result = duration.nil? ? engine.force_blink! : engine.force_blink!(duration: duration)
                 { success: true }.merge(result)
               end
 
@@ -71,11 +66,11 @@ module Legion
               end
 
               def blink_report(**)
-                engine.blink_report
+                engine.blink_report.merge(success: true)
               end
 
               def attentional_blink_stats(**)
-                engine.to_h
+                engine.to_h.merge(success: true)
               end
 
               def decay_blink(**)
@@ -87,8 +82,10 @@ module Legion
 
               private
 
-              def engine(**)
-                @engine || ENGINE_INIT_LOCK.synchronize do
+              # Serialize first access only. Each client and runner host owns its own state.
+              init_lock = Mutex.new
+              define_method(:engine) do |**|
+                @engine || init_lock.synchronize do
                   @engine ||= Legion::Extensions::Agentic::Attention::Blink::Helpers::BlinkEngine.new
                 end
               end

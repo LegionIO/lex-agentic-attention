@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/salience/helpers/constants'
+
 module Legion
   module Extensions
     module Agentic
@@ -13,18 +15,19 @@ module Legion
               TREND_WINDOW  = 5
               TREND_DELTA   = 0.02
 
-              def initialize
+              def initialize(**)
                 @current_map   = {}
                 @baseline      = 0.0
                 @history       = []
                 @novel_sources = {}
               end
 
-              def update(integrated_signals)
+              def update(integrated_signals:, **)
                 @current_map = integrated_signals.transform_values { |v| v[:weighted] }
-                apply_novelty_boost(integrated_signals)
+                apply_novelty_boost
                 overall = overall_salience
-                @baseline = (Constants::INTEGRATION_ALPHA * overall) + ((1.0 - Constants::INTEGRATION_ALPHA) * @baseline)
+                alpha = Legion::Extensions::Agentic::Attention::Salience::Helpers::Constants::INTEGRATION_ALPHA
+                @baseline = (alpha * overall) + ((1.0 - alpha) * @baseline)
                 snapshot = {
                   timestamp:    Time.now.utc.to_f,
                   overall:      overall,
@@ -37,28 +40,28 @@ module Legion
                 snapshot
               end
 
-              def overall_salience
+              def overall_salience(**)
                 @current_map.values.sum.round(6)
               end
 
-              def urgency_level
+              def urgency_level(**)
                 score = overall_salience
-                Constants::URGENCY_LEVELS.find do |level|
-                  score >= Constants::URGENCY_THRESHOLDS[level]
+                Legion::Extensions::Agentic::Attention::Salience::Helpers::Constants::URGENCY_LEVELS.find do |level|
+                  score >= Legion::Extensions::Agentic::Attention::Salience::Helpers::Constants::URGENCY_THRESHOLDS[level]
                 end || :background
               end
 
-              def dominant_source
-                return nil if @current_map.empty?
+              def dominant_source(**)
+                return nil unless @current_map.values.any?(&:positive?)
 
                 @current_map.max_by { |_k, v| v }&.first
               end
 
-              def above_baseline?
+              def above_baseline?(**)
                 overall_salience > @baseline
               end
 
-              def conflict_signals
+              def conflict_signals(**)
                 values = @current_map.values
                 return [] if values.size < 2
 
@@ -73,7 +76,7 @@ module Legion
                 pairs
               end
 
-              def salience_trend
+              def salience_trend(**)
                 return :stable if @history.size < 2
 
                 window   = @history.last([TREND_WINDOW, @history.size].min).map { |h| h[:overall] }
@@ -87,7 +90,7 @@ module Legion
                 end
               end
 
-              def to_h
+              def to_h(**)
                 {
                   current_map:    @current_map,
                   overall:        overall_salience,
@@ -103,13 +106,13 @@ module Legion
 
               private
 
-              def apply_novelty_boost(integrated_signals)
-                integrated_signals.each_key do |source|
+              def apply_novelty_boost
+                @current_map.each do |source, current|
+                  next unless current.positive?
                   next if @novel_sources.key?(source)
 
                   @novel_sources[source] = true
-                  current = @current_map[source] || 0.0
-                  boosted = [current + Constants::NOVELTY_BOOST, 1.0].min
+                  boosted = [current + Legion::Extensions::Agentic::Attention::Salience::Helpers::Constants::NOVELTY_BOOST, 1.0].min
                   @current_map[source] = boosted
                 end
               end

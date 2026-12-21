@@ -2,16 +2,21 @@
 
 ## [0.1.10] - 2026-12-18
 ### Changed
+- Register the extension defaults once for hosted and standalone callers. Focus and reference ranking use the active settings, including request overlays and reloads.
+- Use `domain:` for FocusManager and Habituation helpers and `integrated_signals:` for salience map updates. Focus, Salience and Blink runner responses include `success:`.
 - Read focus capacity, scoring weights, tier thresholds, novelty and habituation from `extensions.agentic.attention.focus` once per input batch. Configure the share of ranked slots reserved for recent context with `references.recent_share`.
 - Move reference selection to `Legion::Extensions::Agentic::Attention::Helpers::References`. The helper accepts the same keywords and returns cues or opaque IDs without retaining conversation state.
 - Configure reference budgets, stop words and field weights under `extensions.agentic.attention.references`. A repeated term counts once at its strongest field weight. Require `legion-settings` 1.4.5 for nested defaults.
 - Focus scoring, tagging and goal relevance now accept `signal:`, deduplication accepts `signals:`, and tier selection accepts `score:` with an optional `source_type:`. These helpers tolerate extra context.
 
 ### Fixed
+- Load Attention and Priming without a running host. Keep the Priming network on the client and expose only operations on the runner.
+- Keep equal scores in input order and apply novelty only to active salience sources. An empty timer tick reports background urgency with no dominant source.
 - Let the Blink and Salience timers use the same receiver-local state as their runners. Preserve independent clients and injected salience maps.
 - Load the native logging helper when a standalone focus client filters direct requests.
 
 ### Added
+- Validate a supplied reference settings hash with `Legion::Extensions::Agentic::Attention::Helpers::References.validate!(references:)` before combining limits across extensions.
 - Rank already authorized references locally with Unicode cues, topic rarity and distinct evidence. Cross-thread references require a matching cue. Only the immediately preceding same-thread episode can supply up to two unmatched IDs for disambiguation.
 
 ## [0.1.9] - 2026-12-18

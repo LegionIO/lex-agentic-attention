@@ -12,26 +12,27 @@ module Legion
         module Focus
           module Runners
             module Attention
-              # Standalone clients load the runner without the optional LegionIO host.
+              extend self
+
               include Legion::Logging::Helper
-              include Legion::Extensions::Helpers::Lex if Legion::Extensions.const_defined?(:Helpers, false) &&
-                                                          Legion::Extensions::Helpers.const_defined?(:Lex, false)
 
               def filter_signals(signals: [], active_wonders: [], **)
-                return { filtered: [], spotlight: 0, peripheral: 0, background: 0, dropped: 0 } if signals.empty?
+                return { success: true, filtered: [], spotlight: 0, peripheral: 0, background: 0, dropped: 0 } if signals.empty?
 
-                policy = Legion::Extensions::Agentic::Attention::Helpers::FocusSettings.current
+                focus = Legion::Extensions::Agentic::Attention.settings[:focus]
+                Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.validate!(focus: focus)
                 unique = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.deduplicate(signals: signals)
-                scored = score_all(unique, active_wonders, policy: policy)
-                categorized = categorize(scored, capacity: policy[:capacity])
+                scored = score_all(signals: unique, active_wonders: active_wonders, focus: focus)
+                categorized = categorize(scored_signals: scored, capacity: focus[:capacity])
 
-                habituation_model.decay_all(policy: policy)
+                habituation_model.decay_all(focus: focus)
 
                 log.debug("[attention] filtered #{signals.size}->#{categorized[:spotlight].size + categorized[:peripheral].size} " \
                           "(spotlight=#{categorized[:spotlight].size} peripheral=#{categorized[:peripheral].size} " \
                           "background=#{categorized[:background].size} dropped=#{categorized[:dropped]})")
 
                 {
+                  success:    true,
                   filtered:   categorized[:spotlight] + categorized[:peripheral],
                   spotlight:  categorized[:spotlight].size,
                   peripheral: categorized[:peripheral].size,
@@ -41,30 +42,34 @@ module Legion
               end
 
               def attention_status(**)
-                policy = Legion::Extensions::Agentic::Attention::Helpers::FocusSettings.current
+                focus = Legion::Extensions::Agentic::Attention.settings[:focus]
+                Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.validate!(focus: focus)
                 {
+                  success:            true,
                   manual_focus:       focus_manager.manual_focus,
-                  habituated_domains: habituation_model.habituated_domains(policy: policy),
+                  habituated_domains: habituation_model.habituated_domains(focus: focus),
                   habituation_stats:  habituation_model.stats,
-                  capacity:           policy[:capacity],
+                  capacity:           focus[:capacity],
                   focus_count:        focus_manager.manual_focus.size
                 }
               end
 
               def focus_on(domain:, reason: nil, **)
-                result = focus_manager.focus_on(domain, reason: reason)
+                result = focus_manager.focus_on(domain: domain, reason: reason)
                 log.info("[attention] focus_on #{domain}: #{result}")
-                { status: result, domain: domain }
+                { success: result != :capacity_full, status: result, domain: domain }
               end
 
               def release_focus(domain:, **)
-                result = focus_manager.release(domain)
+                result = focus_manager.release(domain: domain)
                 log.info("[attention] release_focus #{domain}: #{result}")
-                { status: result, domain: domain }
+                { success: result == :released, status: result, domain: domain }
               end
 
               def habituation_stats(**)
-                { domains: habituation_model.stats, habituated: habituation_model.habituated_domains }
+                focus = Legion::Extensions::Agentic::Attention.settings[:focus]
+                Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.validate!(focus: focus)
+                { success: true, domains: habituation_model.stats, habituated: habituation_model.habituated_domains(focus: focus) }
               end
 
               private
@@ -77,21 +82,21 @@ module Legion
                 @habituation_model ||= Legion::Extensions::Agentic::Attention::Focus::Helpers::Habituation.new
               end
 
-              def score_all(signals, active_wonders, policy:)
+              def score_all(signals:, active_wonders:, focus:, **)
                 signals.map do |signal|
                   domain = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.extract_domain(signal: signal)
-                  habituation_model.record(domain, policy: policy)
+                  habituation_model.record(domain: domain, focus: focus)
 
-                  novelty = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.extract_novelty(signal: signal, policy: policy)
-                  habituation_model.apply_novelty_reset(domain, novelty: novelty, policy: policy)
+                  novelty = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.extract_novelty(signal: signal, focus: focus)
+                  habituation_model.apply_novelty_reset(domain: domain, novelty: novelty, focus: focus)
 
-                  goal_rel = focus_manager.goal_relevance(signal: signal, active_wonders: active_wonders, policy: policy)
-                  hab_level = habituation_model.level(domain)
+                  goal_rel = focus_manager.goal_relevance(signal: signal, active_wonders: active_wonders, focus: focus)
+                  hab_level = habituation_model.level(domain: domain)
                   score = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.score_signal(
-                    signal: signal, habituation_level: hab_level, goal_relevance: goal_rel, policy: policy
+                    signal: signal, habituation_level: hab_level, goal_relevance: goal_rel, focus: focus
                   )
                   tier = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.attention_tier(
-                    score: score, source_type: signal[:source_type], policy: policy
+                    score: score, source_type: signal[:source_type], focus: focus
                   )
 
                   Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.tag_signal(
@@ -100,7 +105,7 @@ module Legion
                 end
               end
 
-              def categorize(scored_signals, capacity:)
+              def categorize(scored_signals:, capacity:, **)
                 result = { spotlight: [], peripheral: [], background: [], dropped: 0 }
 
                 scored_signals.each do |signal|
@@ -112,16 +117,16 @@ module Legion
                   end
                 end
 
-                enforce_capacity(result, capacity: capacity)
+                enforce_capacity(categorized: result, capacity: capacity)
               end
 
-              def enforce_capacity(categorized, capacity:)
+              def enforce_capacity(categorized:, capacity:, **)
                 spotlight = categorized[:spotlight]
-                spotlight.sort_by! { |signal| -(signal[:attention_score] || 0) }
+                spotlight.sort_by!.with_index { |signal, index| [-signal[:attention_score], index] }
                 overflow = spotlight.slice!([capacity, spotlight.size].min..)
                 overflow.each { |signal| signal[:attention_tier] = :peripheral }
                 categorized[:peripheral].concat(overflow)
-                categorized[:peripheral].sort_by! { |signal| -(signal[:attention_score] || 0) }
+                categorized[:peripheral].sort_by!.with_index { |signal, index| [-signal[:attention_score], index] }
 
                 categorized
               end

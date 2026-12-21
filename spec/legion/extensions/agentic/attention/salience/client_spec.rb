@@ -12,6 +12,8 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Client do
       custom_map = Legion::Extensions::Agentic::Attention::Salience::Helpers::SalienceMap.new
       injected   = described_class.new(salience_map: custom_map)
       expect(injected.salience_map).to be(custom_map)
+      expect(injected.compute_salience(tick_results: { emotion: { arousal: 0.5 } })).to include(success: true, overall: 0.3)
+      expect(custom_map.history.size).to eq(1)
     end
   end
 

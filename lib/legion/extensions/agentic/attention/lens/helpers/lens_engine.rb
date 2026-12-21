@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
-require 'legion/logging/helper'
+require 'securerandom'
+require 'legion/logging'
+require 'legion/extensions/agentic/attention/lens/helpers/constants'
+require 'legion/extensions/agentic/attention/lens/helpers/lens'
+require 'legion/extensions/agentic/attention/lens/helpers/lens_stack'
 
 module Legion
   module Extensions
@@ -10,17 +14,16 @@ module Legion
           module Helpers
             class LensEngine
               include Legion::Logging::Helper
-              include Constants
 
               attr_reader :lenses, :stacks
 
-              def initialize
+              def initialize(**)
                 @lenses = {}
                 @stacks = {}
               end
 
               def create_lens(lens_type:, magnification: nil, clarity: 1.0, distortion: nil, aperture: nil, **)
-                lens = Lens.new(
+                lens = Legion::Extensions::Agentic::Attention::Lens::Helpers::Lens.new(
                   lens_type:     lens_type,
                   magnification: magnification,
                   clarity:       clarity,
@@ -33,7 +36,7 @@ module Legion
 
               def stack_lenses(lens_ids:, stack_id: nil, **)
                 stack_id ||= SecureRandom.uuid
-                stack = LensStack.new
+                stack = Legion::Extensions::Agentic::Attention::Lens::Helpers::LensStack.new
 
                 lens_ids.each do |lid|
                   lens = @lenses[lid]
@@ -59,26 +62,26 @@ module Legion
                 result
               end
 
-              def degrade_all!(rate: Constants::SMUDGE_RATE_DEFAULT)
+              def degrade_all!(rate: Legion::Extensions::Agentic::Attention::Lens::Helpers::Constants::SMUDGE_RATE_DEFAULT, **)
                 @lenses.each_value { |l| l.smudge!(rate) }
                 { degraded: @lenses.size, rate: rate }
               end
 
-              def clearest_lenses(limit: 3)
+              def clearest_lenses(limit: 3, **)
                 @lenses.values
                        .sort_by { |l| -l.clarity }
                        .first(limit)
                        .map(&:to_h)
               end
 
-              def most_distorted(limit: 3)
+              def most_distorted(limit: 3, **)
                 @lenses.values
                        .sort_by { |l| -l.distortion }
                        .first(limit)
                        .map(&:to_h)
               end
 
-              def lens_report
+              def lens_report(**)
                 return { lens_count: 0, stack_count: 0, lenses: [], stacks: [] } if @lenses.empty?
 
                 avg_clarity    = (@lenses.values.sum(&:clarity) / @lenses.size).round(10)

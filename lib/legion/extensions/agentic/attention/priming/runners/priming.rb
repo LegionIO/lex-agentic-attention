@@ -1,5 +1,10 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
+require 'legion/extensions/agentic/attention/priming/helpers/constants'
+require 'legion/extensions/agentic/attention/priming/helpers/concept_node'
+require 'legion/extensions/agentic/attention/priming/helpers/activation_network'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,14 +12,12 @@ module Legion
         module Priming
           module Runners
             module Priming
-              include Legion::Extensions::Helpers::Lex
+              extend self
 
-              def network
-                @network ||= Helpers::ActivationNetwork.new
-              end
+              include Legion::Logging::Helper
 
               def prime_concept(name:, boost: nil, source: nil, spread: true, **)
-                boost ||= Helpers::Constants::PRIME_BOOST
+                boost ||= Legion::Extensions::Agentic::Attention::Priming::Helpers::Constants::PRIME_BOOST
                 network.add_concept(name: name) unless network.concepts.key?(name)
                 concept = network.prime(name, boost: boost, source: source, spread: spread)
                 return { success: false, reason: :not_found } unless concept
@@ -29,7 +32,7 @@ module Legion
               end
 
               def link_concepts(name_a:, name_b:, strength: nil, **)
-                strength ||= Helpers::Constants::DEFAULT_ASSOCIATION_STRENGTH
+                strength ||= Legion::Extensions::Agentic::Attention::Priming::Helpers::Constants::DEFAULT_ASSOCIATION_STRENGTH
                 network.link(name_a, name_b, strength: strength)
                 log.debug("[priming] linked #{name_a} <-> #{name_b} strength=#{strength}")
                 { success: true, name_a: name_a, name_b: name_b, strength: strength }
@@ -49,7 +52,7 @@ module Legion
                   success:    true,
                   name:       name,
                   activation: activation.round(4),
-                  primed:     activation >= Helpers::Constants::PRIME_THRESHOLD,
+                  primed:     activation >= Legion::Extensions::Agentic::Attention::Priming::Helpers::Constants::PRIME_THRESHOLD,
                   source:     concept&.prime_source
                 }
               end
@@ -84,6 +87,12 @@ module Legion
 
               def priming_stats(**)
                 { success: true, stats: network.to_h }
+              end
+
+              private
+
+              def network(**)
+                @network ||= Legion::Extensions::Agentic::Attention::Priming::Helpers::ActivationNetwork.new
               end
             end
           end

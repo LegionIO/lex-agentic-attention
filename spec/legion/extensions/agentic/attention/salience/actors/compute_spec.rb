@@ -7,11 +7,21 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Actor::Compute 
 
   it 'keeps salience history on each runner without a client constructor' do
     runner = Module.new.extend(actor.runner_class)
-    2.times { runner.public_send(actor.runner_function) }
+    2.times do
+      expect(runner.public_send(actor.runner_function)).to include(success: true, overall: 0.0, urgency: :background, dominant_source: nil)
+    end
 
     expect(runner.salience_stats).to include(history_size: 2)
     expect(Module.new.extend(actor.runner_class).salience_stats).to include(history_size: 0)
     expect(runner).not_to respond_to(:salience_map)
+  end
+
+  it 'applies novelty once when a real source follows an empty timer tick' do
+    runner = Module.new.extend(actor.runner_class)
+    runner.public_send(actor.runner_function)
+    signals = { emotion: { arousal: 0.5 } }
+    expect(runner.compute_salience(tick_results: signals)).to include(overall: 0.3, dominant_source: :emotion)
+    expect(runner.compute_salience(tick_results: signals)).to include(overall: 0.1)
   end
 
   describe '#runner_class' do

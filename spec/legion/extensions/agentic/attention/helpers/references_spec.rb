@@ -19,23 +19,19 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Helpers::References do
   private :digest, :reference, :ranked
 
   around do |example|
-    extensions = Legion::Settings[:extensions]
-    present = extensions.key?(:agentic)
-    previous = extensions[:agentic]
-    extensions[:agentic] = { attention: {} }
+    agentic = Legion::Settings[:extensions][:agentic]
+    previous = agentic[:attention]
+    agentic[:attention] = Legion::Extensions::Agentic::Attention.default_settings
     example.run
   ensure
-    if present
-      extensions[:agentic] = previous
-    else
-      extensions.delete(:agentic)
-    end
+    agentic[:attention] = previous
   end
 
   it 'keeps selection on the helper with no entry point wrappers or retained data' do
     expect(Legion::Extensions::Agentic::Attention).not_to respond_to(:reference_cues)
     expect(Legion::Extensions::Agentic::Attention).not_to respond_to(:rank_references)
     expect(Legion::Extensions::Agentic::Attention.const_defined?(:References, false)).to be(false)
+    expect(described_class).not_to respond_to(:reference_policy)
     expect(described_class.instance_variables).to be_empty
     expect(described_class.settings).to equal(Legion::Settings[:extensions][:agentic][:attention])
   end
@@ -45,7 +41,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Helpers::References do
 
     it 'reserves only the configured share for unmatched recent references' do
       rows = [reference(1), reference(2), reference(3, topic: 'unrelated')]
-      configured[:references] = { recent_share: 0.5 }
+      configured[:references] = configured[:references].merge(recent_share: 0.5)
       expect(ranked(rows, content: 'service', limit: 2, recent_ids: [digest(3)])).to eq([digest(1), digest(3)])
       configured[:references][:recent_share] = 0
       expect(ranked(rows, content: 'service', limit: 2, recent_ids: [digest(3)])).to eq([digest(1), digest(2)])
@@ -53,22 +49,22 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Helpers::References do
       expect { ranked(rows, content: 'service') }.to raise_error(ArgumentError, /recent_share/)
     end
 
-    it 'uses the same defaults before and after the host supplies them' do
+    it 'uses the registered nested defaults for reference selection' do
       defaults = Legion::Extensions::Agentic::Attention.default_settings
       expect(defaults.fetch(:references)).to include(max_references: 10, max_cues: 64, max_recent: 2, max_bytes: 8192)
       initial = described_class.reference_cues(content: 'How about release rollback?')
       expect(initial).to eq(%w[release rollback])
-      expect(configured).to be_empty
-      configured.merge!(defaults)
+      expect(configured).to eq(defaults)
+      expect(Legion::Settings.get.merged_modules[:extensions][:agentic][:attention]).to eq(defaults)
       expect(described_class.reference_cues(content: 'How about release rollback?')).to eq(initial)
     end
 
     it 'reads fresh partial settings without changing them or accepting override keywords' do
-      configured[:references] = { max_cues: 3, max_bytes: 40 }.freeze
+      configured[:references] = configured[:references].merge(max_cues: 3, max_bytes: 40).freeze
       text = 'alpha beta gamma delta'
       expect(described_class.reference_cues(content: text, max_cues: 1)).to eq(%w[alpha beta delta])
       expect(described_class.reference_cues(content: 'é' * 21)).to eq([])
-      configured[:references] = { max_cues: 1 }
+      configured[:references] = configured[:references].merge(max_cues: 1)
       expect(described_class.reference_cues(content: text)).to eq(%w[alpha])
     end
 
@@ -76,18 +72,18 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Helpers::References do
       rows = Array.new(12) { |index| reference(index) }
       recent = [digest(9), digest(8), digest(7)]
       expect(ranked(rows, content: 'service', limit: 50).size).to eq(10)
-      configured[:references] = { max_references: 3, max_recent: 1 }
+      configured[:references] = configured[:references].merge(max_references: 3, max_recent: 1)
       expect(ranked(rows, content: 'service', limit: 50).size).to eq(3)
       expect(ranked(rows, content: 'service', limit: 2).size).to eq(2)
       expect(ranked(rows, content: 'What about that?', recent_ids: recent)).to eq([digest(9)])
-      configured[:references] = { max_recent: 0 }
+      configured[:references] = configured[:references].merge(max_recent: 0)
       expect(ranked(rows, content: 'What about that?', recent_ids: recent)).to be_empty
     end
 
     it 'replaces the default stop words and normalizes configured vocabulary' do
-      configured[:references] = { stop_words: %w[ＦＯＣＵＳ Straße] }
+      configured[:references] = configured[:references].merge(stop_words: %w[ＦＯＣＵＳ Straße])
       expect(described_class.reference_cues(content: 'HOW focus STRASSE backup')).to eq(%w[how backup])
-      configured[:references] = { stop_words: [] }
+      configured[:references] = configured[:references].merge(stop_words: [])
       expect(described_class.reference_cues(content: 'how focus')).to eq(%w[how focus])
     end
 
@@ -98,9 +94,12 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Helpers::References do
         reference(3, topic: 'disk')
       ]
       expect(ranked(rows, content: 'disk')).to eq([digest(2), digest(3), digest(1)])
-      configured[:references] = { field_weights: { value: 5 } }
-      expect(ranked(rows, content: 'disk')).to eq([digest(1), digest(2), digest(3)])
-      expect(configured[:references][:field_weights]).to eq(value: 5)
+      overrides = { field_weights: { value: 5 } }
+      Legion::Settings.with_overlay(extensions: { agentic: { attention: { references: overrides } } }) do
+        expect(ranked(rows, content: 'disk')).to eq([digest(1), digest(2), digest(3)])
+      end
+      expect(overrides[:field_weights]).to eq(value: 5)
+      expect(configured[:references][:field_weights][:value]).to eq(1)
     end
 
     it 'rejects invalid limits, field weights and vocabulary before processing content' do
@@ -110,10 +109,12 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Helpers::References do
         { max_bytes: 0 }, { max_bytes: 8193 }, { field_weights: [] }, { field_weights: { topic: 0 } },
         { field_weights: { value: Float::NAN } }, { stop_words: 'input' }, { stop_words: [''] }, { stop_words: [nil] }
       ]
-      invalid.each do |policy|
-        configured[:references] = policy
-        expect { described_class.reference_cues(content: 'release') }.to raise_error(ArgumentError, /references/)
-        expect { described_class.rank_references(candidates: [], cues: [], limit: 1) }.to raise_error(ArgumentError, /references/)
+      invalid.each do |value|
+        Legion::Settings.with_overlay(extensions: { agentic: { attention: { references: value } } }) do
+          expect { described_class.validate!(references: described_class.settings[:references]) }.to raise_error(ArgumentError, /references/)
+          expect { described_class.reference_cues(content: 'release') }.to raise_error(ArgumentError, /references/)
+          expect { described_class.rank_references(candidates: [], cues: [], limit: 1) }.to raise_error(ArgumentError, /references/)
+        end
       end
     end
   end

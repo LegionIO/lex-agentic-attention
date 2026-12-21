@@ -43,9 +43,9 @@ Domain consolidation gem for attention, perception, and signal processing. Bundl
 |-------|----------|--------------|
 | `Arousal::Actor::Update` | Every 30s | Updates arousal level using Yerkes-Dodson model |
 | `Blink::Actor::Decay` | Every 15s | Decays attentional blink suppression window |
-| `FeatureBinding::Actors::Decay` | interval | Decays bound feature groups |
+| `FeatureBinding::Actor::Decay` | Every 30s | Decays bound feature groups |
 | `Regulation::Actor::Update` | Every 60s | Applies top-down/bottom-up regulation updates |
-| `Salience::Actor::Compute` | Every 12s | Recomputes salience map from all eight sources |
+| `Salience::Actor::Compute` | Every 12s | Recomputes salience. An empty tick stays at background urgency. |
 | `Schema::Actor::Decay` | Every 30s | Decays attention schema entries |
 | `SignalDetection::Actor::Update` | Every 60s | Updates SDT sensitivity (d') and response bias (beta) |
 
@@ -63,14 +63,22 @@ still pass through the usual thresholds. Within a batch, the first direct
 signal for each owner, conversation and exchange wins. Distinct exchanges can
 repeat the same words. Callers own replay protection across batches.
 
+Use a separate client for each independent conversation or owner. Each client
+keeps its manual focus and habituation history in memory.
+
 ```ruby
-require 'legion/extensions/agentic/attention'
+require 'legion/extensions/agentic/attention/focus/client'
 
-# Filter incoming signals through the attention focus system
 client = Legion::Extensions::Agentic::Attention::Focus::Client.new
-result = client.filter_signals(signals: incoming, active_wonders: goals)
-# => { filtered: [...], spotlight: 3, peripheral: 2, background: 5, dropped: 1 }
+incoming = [{ source_type: :human_direct, value: 'Review rollback', exchange_id: 'turn-1' }]
+result = client.filter_signals(signals: incoming)
+# => { success: true, filtered: [...], spotlight: 0, peripheral: 1, background: 0, dropped: 0 }
+```
 
+In a LegionIO host with the extension loaded, the Economy and Spotlight
+clients also use the host's injected helpers.
+
+```ruby
 # Check attention economy status
 economy = Legion::Extensions::Agentic::Attention::Economy::Client.new
 economy.attention_economy_status
@@ -78,8 +86,8 @@ economy.attention_economy_status
 
 # Focus the spotlight on a specific target
 spotlight = Legion::Extensions::Agentic::Attention::Spotlight::Client.new
-spotlight.register_target(label: 'critical_alert', domain: :safety, salience: 0.9, relevance: 0.9)
-spotlight.focus_spotlight(target_id: '<id>')
+target = spotlight.register_target(label: 'critical_alert', domain: :safety, salience: 0.9, relevance: 0.9)
+spotlight.focus_spotlight(target_id: target[:target_id])
 spotlight.release_spotlight
 ```
 
@@ -94,10 +102,12 @@ checks before selection and again before using the result.
 ```ruby
 require 'legion/extensions/agentic/attention/helpers/references'
 
+records = [{ id: 'a' * 64, topic: 'migration rollback' }, { id: 'b' * 64, topic: 'storage' }]
 cues = Legion::Extensions::Agentic::Attention::Helpers::References.reference_cues(content: 'Could we revisit the migration rollback?')
 ids = Legion::Extensions::Agentic::Attention::Helpers::References.rank_references(
-  candidates: facts + hypotheses, cues: cues, recent_ids: current_thread_ids, limit: 6
+  candidates: records, cues: cues, recent_ids: [], limit: 6
 )
+# => ['a' * 64]
 ```
 
 Each candidate has a 64-character lowercase hexadecimal `id` and a `topic` or
@@ -118,8 +128,10 @@ Neither method retains state, logs content, invokes a model or sends data.
 
 ### Focus settings
 
-Set any subset under `extensions.agentic.attention.focus`. Each batch validates one
-snapshot before recording exposure. A lower capacity affects the next batch or
+Set any subset under `extensions.agentic.attention.focus`. The extension registers
+its defaults once when its settings file loads. Existing values take precedence.
+The settings loader replays defaults on reload. Each batch reads and validates
+the current values before recording exposure. A lower capacity affects the next batch or
 manual focus request. Existing manual focus entries remain available for release.
 
 | Setting | Default |
@@ -140,9 +152,11 @@ even below the configured peripheral threshold.
 
 Configure `extensions.agentic.attention.references`. The helper reads the native
 settings on each call. A standalone caller can require the helper directly.
-Missing keys use the same defaults as a hosted extension. Invalid values raise
-`ArgumentError` with the offending setting. This local helper registers no jobs,
-routes, timers or subscriptions.
+Hosted and standalone callers share the same registered defaults. Invalid values raise
+`ArgumentError` with the offending setting. To validate limits before combining
+them with other constraints, pass the complete section to
+`Legion::Extensions::Agentic::Attention::Helpers::References.validate!(references:)`.
+This local helper registers no jobs, routes, timers or subscriptions.
 
 | Setting | Default | Accepted values |
 | --- | --- | --- |
@@ -157,6 +171,13 @@ routes, timers or subscriptions.
 The 64-character ID format, invalidation rules, Unicode segmentation, and
 Memory's six-cue record format stay fixed. The helper requires
 `legion-settings` 1.4.5 or later for nested defaults.
+
+### Helper API changes in 0.1.10
+
+Pass `domain:` to the FocusManager and Habituation helpers. Clients keep their
+existing `focus_on(domain:)` and `release_focus(domain:)` calls. A custom map
+passed to `Salience::Client.new(salience_map:)` must accept
+`update(integrated_signals:)`. Use the Priming client to inspect its network.
 
 ## Development
 

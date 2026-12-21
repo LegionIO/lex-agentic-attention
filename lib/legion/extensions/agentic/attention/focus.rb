@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'legion/extensions/agentic/attention/focus/version'
-require 'legion/extensions/agentic/attention/helpers/focus_settings'
+require 'legion/extensions/agentic/attention/settings'
 require 'legion/extensions/agentic/attention/focus/helpers/focus'
 require 'legion/extensions/agentic/attention/focus/helpers/focus_manager'
 require 'legion/extensions/agentic/attention/focus/helpers/habituation'

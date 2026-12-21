@@ -149,6 +149,16 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Runners::Attention
         .to eq(%w[spotlight-high spotlight-low peripheral-high peripheral-low])
     end
 
+    it 'preserves input order for tied scores across spotlight and peripheral overflow' do
+      signals = Array.new(24) { |index| { source_type: :human_direct, domain: :"event_#{index}", salience: 1.0, novelty: 1.0, value: index } }
+      wonders = signals.map { |signal| { domain: signal[:domain], salience: 1.0 } }
+
+      result = client.filter_signals(signals: signals, active_wonders: wonders)
+
+      expect(result).to include(success: true, spotlight: 7, peripheral: 17)
+      expect(result[:filtered].map { |signal| signal[:value] }).to eq((0...24).to_a)
+    end
+
     it 'enforces attentional capacity' do
       signals = Array.new(10) { |i| { salience: 0.9, domain: :"domain_#{i}", novelty: 0.9 } }
       result = client.filter_signals(signals: signals)

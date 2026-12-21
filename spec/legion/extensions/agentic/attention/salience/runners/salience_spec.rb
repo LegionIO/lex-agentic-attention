@@ -14,7 +14,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Runners::Salien
 
       it 'returns :background urgency for zero signals' do
         result = client.compute_salience(tick_results: {})
-        # novelty boost will elevate the first call, but urgency should be a valid level
+        expect(result).to include(success: true, overall: 0.0, urgency: :background)
         expect(Legion::Extensions::Agentic::Attention::Salience::Helpers::Constants::URGENCY_LEVELS).to include(result[:urgency])
       end
 

@@ -19,19 +19,19 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Helpers::Salien
 
   describe '#update' do
     it 'returns a snapshot hash' do
-      result = map.update(low_signals)
+      result = map.update(integrated_signals: low_signals)
       expect(result).to be_a(Hash)
       expect(result).to have_key(:overall)
       expect(result).to have_key(:urgency)
     end
 
     it 'stores the snapshot in history' do
-      map.update(low_signals)
+      map.update(integrated_signals: low_signals)
       expect(map.history.size).to eq(1)
     end
 
     it 'updates current_map with weighted values' do
-      map.update(high_signals)
+      map.update(integrated_signals: high_signals)
       expect(map.current_map).not_to be_empty
     end
   end
@@ -42,13 +42,13 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Helpers::Salien
     end
 
     it 'returns a positive value after updating with high signals' do
-      map.update(high_signals)
+      map.update(integrated_signals: high_signals)
       expect(map.overall_salience).to be > 0.0
     end
 
-    it 'is non-negative after updating with zero-weight signals (novelty boost applies on first update)' do
-      map.update(low_signals)
-      expect(map.overall_salience).to be >= 0.0
+    it 'keeps zero-weight signals at zero until a source becomes active' do
+      map.update(integrated_signals: low_signals)
+      expect(map.overall_salience).to eq(0.0)
     end
   end
 
@@ -90,7 +90,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Helpers::Salien
     end
 
     it 'returns the source with the highest weighted salience' do
-      map.update(high_signals)
+      map.update(integrated_signals: high_signals)
       dominant = map.dominant_source
       expect(dominant).to be_a(Symbol)
     end
@@ -103,12 +103,12 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Helpers::Salien
 
     it 'returns true when current salience exceeds baseline' do
       # First update establishes baseline near 0
-      map.update(low_signals)
+      map.update(integrated_signals: low_signals)
       # Second update with high signals
-      map.update(high_signals)
+      map.update(integrated_signals: high_signals)
       # After high update, overall_salience should be above the low baseline
       # (NOVELTY_BOOST applies to first-seen sources)
-      expect(map.above_baseline?).to be(true).or be(false) # state-dependent, just check type
+      expect(map.above_baseline?).to be(true)
     end
   end
 
@@ -173,7 +173,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Helpers::Salien
 
   describe 'history capping' do
     it 'keeps at most 50 history entries' do
-      60.times { map.update(low_signals) }
+      60.times { map.update(integrated_signals: low_signals) }
       expect(map.history.size).to eq(50)
     end
   end
