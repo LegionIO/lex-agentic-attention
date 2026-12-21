@@ -23,7 +23,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Lens::Helpers::LensStack 
     end
 
     it 'raises ArgumentError when stack is full' do
-      lens_count = Legion::Extensions::Agentic::Attention::Lens::Helpers::Constants::MAX_LENSES
+      lens_count = Legion::Extensions::Agentic::Attention.default_settings[:lens][:max_lenses]
       lens_count.times { stack.push_lens(lens_class.new(lens_type: :magnifying)) }
       expect { stack.push_lens(lens_class.new(lens_type: :wide_angle)) }.to raise_error(ArgumentError, /stack is full/)
     end
@@ -61,7 +61,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Lens::Helpers::LensStack 
 
     it 'applies sub-linear compounding for single lens' do
       stack.push_lens(magnifying)
-      expected = (2.0**Legion::Extensions::Agentic::Attention::Lens::Helpers::Constants::STACK_MAGNIFICATION_EXPONENT)
+      expected = (2.0**Legion::Extensions::Agentic::Attention.default_settings[:lens][:stack_magnification_exponent])
       expect(stack.combined_magnification).to be_within(0.001).of(expected)
     end
 

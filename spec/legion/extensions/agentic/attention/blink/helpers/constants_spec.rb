@@ -3,12 +3,12 @@
 RSpec.describe Legion::Extensions::Agentic::Attention::Blink::Helpers::Constants do
   let(:klass) { Class.new { include Legion::Extensions::Agentic::Attention::Blink::Helpers::Constants } }
 
-  it 'defines MAX_STIMULI' do
-    expect(klass::MAX_STIMULI).to eq(500)
+  it 'defaults to 500 retained stimuli' do
+    expect(Legion::Extensions::Agentic::Attention.default_settings[:blink][:max_stimuli]).to eq(500)
   end
 
-  it 'defines DEFAULT_BLINK_DURATION' do
-    expect(klass::DEFAULT_BLINK_DURATION).to eq(3.0)
+  it 'defaults to a three-second blink' do
+    expect(Legion::Extensions::Agentic::Attention.default_settings[:blink][:default_blink_duration]).to eq(3.0)
   end
 
   it 'defines PROCESSING_LABELS as frozen hash' do

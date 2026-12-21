@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/settings'
 require 'legion/logging'
 require 'legion/extensions/agentic/attention/synesthesia/helpers/constants'
 require 'legion/extensions/agentic/attention/synesthesia/helpers/sensory_mapping'
@@ -22,7 +23,7 @@ module Legion
               end
 
               def register_mapping(source_modality:, target_modality:, trigger_pattern:,
-                                   response_pattern:, strength: Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants::DEFAULT_STRENGTH, **)
+                                   response_pattern:, strength: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:default_strength], **)
                 modalities = Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants::MODALITIES
                 return invalid_modality_error(:source_modality) unless modalities.include?(source_modality)
                 return invalid_modality_error(:target_modality) unless modalities.include?(target_modality)
@@ -35,8 +36,8 @@ module Legion
                   strength:         strength
                 )
 
-                @mappings[mapping.id] = mapping
-                prune_mappings! if @mappings.size > Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants::MAX_MAPPINGS
+                update_mappings!(limit: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:max_mappings], pending: mapping)
+                return { success: false, error: :capacity_full } unless @mappings.key?(mapping.id)
 
                 log.debug("[cognitive_synesthesia] mapping registered id=#{mapping.id[0..7]} " \
                           "#{source_modality}->#{target_modality} strength=#{strength.round(2)}")
@@ -46,12 +47,14 @@ module Legion
               end
 
               def trigger(source_modality:, input:, **)
-                active = active_mappings_for(source_modality)
-                return { success: true, events: [], triggered_count: 0 } if active.empty?
+                synesthesia = Legion::Extensions::Agentic::Attention.settings[:synesthesia]
+                limit = synesthesia[:max_events]
+                raise ArgumentError, 'synesthesia.max_events must be a nonnegative integer' unless limit.is_a?(Integer) && limit >= 0
 
-                triggered_events = active.map do |mapping|
-                  fire_event(mapping, input)
-                end
+                update_mappings!(limit: synesthesia[:max_mappings])
+                triggered_events = active_mappings_for(source_modality).map { |mapping| fire_event(mapping, input) }
+                @events.concat(triggered_events)
+                @events.shift(@events.size - limit) if @events.size > limit
 
                 { success: true, events: triggered_events.map(&:to_h), triggered_count: triggered_events.size }
               end
@@ -75,7 +78,7 @@ module Legion
                 (pairs.size.to_f / total_possible).clamp(0.0, 1.0).round(10)
               end
 
-              def dominant_modality_pairs(limit: 5, **)
+              def dominant_modality_pairs(limit: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:dominant_pairs_limit], **)
                 pair_counts = Hash.new(0)
                 @mappings.each_value do |m|
                   next unless m.active?
@@ -87,7 +90,7 @@ module Legion
                 sorted.map { |pair, count| { pair: pair, activation_count: count } }
               end
 
-              def event_history(limit: 20, **)
+              def event_history(limit: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:event_history_limit], **)
                 recent = @events.last(limit)
                 { success: true, events: recent.map(&:to_h), count: recent.size }
               end
@@ -141,8 +144,6 @@ module Legion
                   target_output: build_target_output(mapping, input),
                   intensity:     intensity
                 )
-                @events << event
-                @events.shift while @events.size > Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants::MAX_EVENTS
 
                 log.debug("[cognitive_synesthesia] event fired id=#{event.id[0..7]} " \
                           "mapping=#{mapping.id[0..7]} intensity=#{intensity.round(2)}")
@@ -164,8 +165,11 @@ module Legion
                 end.uniq
               end
 
-              def prune_mappings!
-                overflow = @mappings.size - Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants::MAX_MAPPINGS
+              def update_mappings!(limit:, pending: nil)
+                raise ArgumentError, 'synesthesia.max_mappings must be a nonnegative integer' unless limit.is_a?(Integer) && limit >= 0
+
+                @mappings[pending.id] = pending if pending
+                overflow = @mappings.size - limit
                 return if overflow <= 0
 
                 ids_to_prune = @mappings.min_by(overflow) { |_, m| m.strength }.map(&:first)

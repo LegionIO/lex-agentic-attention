@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Helpers::Constants do
+  let(:defaults) { Legion::Extensions::Agentic::Attention.default_settings[:salience] }
+
   describe 'SALIENCE_SOURCES' do
     it 'defines exactly 8 sources' do
       expect(described_class::SALIENCE_SOURCES.size).to eq(8)
@@ -17,24 +19,24 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Helpers::Consta
     end
   end
 
-  describe 'SOURCE_WEIGHTS' do
+  describe 'default source weights' do
     it 'has a weight for every source' do
       described_class::SALIENCE_SOURCES.each do |source|
-        expect(described_class::SOURCE_WEIGHTS).to have_key(source)
+        expect(defaults[:source_weights]).to have_key(source)
       end
     end
 
     it 'weights sum to 1.0' do
-      total = described_class::SOURCE_WEIGHTS.values.sum
+      total = defaults[:source_weights].values.sum
       expect(total).to be_within(0.001).of(1.0)
     end
 
     it 'assigns emotion the highest weight' do
-      expect(described_class::SOURCE_WEIGHTS[:emotion]).to eq(0.20)
+      expect(defaults[:source_weights][:emotion]).to eq(0.20)
     end
 
     it 'is frozen' do
-      expect(described_class::SOURCE_WEIGHTS).to be_frozen
+      expect(defaults[:source_weights]).to be_frozen
     end
   end
 
@@ -54,47 +56,47 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Helpers::Consta
     end
   end
 
-  describe 'URGENCY_THRESHOLDS' do
+  describe 'default urgency thresholds' do
     it 'has a threshold for every urgency level' do
       described_class::URGENCY_LEVELS.each do |level|
-        expect(described_class::URGENCY_THRESHOLDS).to have_key(level)
+        expect(defaults[:urgency_thresholds]).to have_key(level)
       end
     end
 
     it 'covers the full range from 0 to 1' do
-      thresholds = described_class::URGENCY_THRESHOLDS.values
+      thresholds = defaults[:urgency_thresholds].values
       expect(thresholds.min).to eq(0.0)
       expect(thresholds.max).to eq(0.9)
     end
 
     it 'sets critical at 0.9' do
-      expect(described_class::URGENCY_THRESHOLDS[:critical]).to eq(0.9)
+      expect(defaults[:urgency_thresholds][:critical]).to eq(0.9)
     end
 
     it 'sets background at 0.0' do
-      expect(described_class::URGENCY_THRESHOLDS[:background]).to eq(0.0)
+      expect(defaults[:urgency_thresholds][:background]).to eq(0.0)
     end
   end
 
-  describe 'numeric constants' do
-    it 'defines MAX_SALIENCE_ITEMS as 10' do
-      expect(described_class::MAX_SALIENCE_ITEMS).to eq(10)
+  describe 'numeric settings' do
+    it 'limits history reports to the 10 latest entries by default' do
+      expect(defaults[:history_limit]).to eq(10)
     end
 
-    it 'defines SALIENCE_DECAY_RATE as 0.05' do
-      expect(described_class::SALIENCE_DECAY_RATE).to eq(0.05)
+    it 'retains up to 50 entries by default' do
+      expect(defaults[:max_history]).to eq(50)
     end
 
-    it 'defines INTEGRATION_ALPHA as 0.3' do
-      expect(described_class::INTEGRATION_ALPHA).to eq(0.3)
+    it 'defaults the integration alpha to 0.3' do
+      expect(defaults[:integration_alpha]).to eq(0.3)
     end
 
-    it 'defines NOVELTY_BOOST as 0.2' do
-      expect(described_class::NOVELTY_BOOST).to eq(0.2)
+    it 'defaults the novelty boost to 0.2' do
+      expect(defaults[:novelty_boost]).to eq(0.2)
     end
 
-    it 'defines CONFLICT_AMPLIFIER as 1.5' do
-      expect(described_class::CONFLICT_AMPLIFIER).to eq(1.5)
+    it 'defaults the conflict threshold to 0.3' do
+      expect(defaults[:conflict_threshold]).to eq(0.3)
     end
   end
 end

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/settings'
 require 'securerandom'
 require 'legion/logging'
 require 'legion/extensions/agentic/attention/lens/helpers/constants'
@@ -22,7 +23,8 @@ module Legion
                 @stacks = {}
               end
 
-              def create_lens(lens_type:, magnification: nil, clarity: 1.0, distortion: nil, aperture: nil, **)
+              def create_lens(lens_type:, magnification: nil, clarity: Legion::Extensions::Agentic::Attention.settings[:lens][:default_clarity],
+                              distortion: nil, aperture: nil, **)
                 lens = Legion::Extensions::Agentic::Attention::Lens::Helpers::Lens.new(
                   lens_type:     lens_type,
                   magnification: magnification,
@@ -62,19 +64,19 @@ module Legion
                 result
               end
 
-              def degrade_all!(rate: Legion::Extensions::Agentic::Attention::Lens::Helpers::Constants::SMUDGE_RATE_DEFAULT, **)
+              def degrade_all!(rate: Legion::Extensions::Agentic::Attention.settings[:lens][:smudge_rate], **)
                 @lenses.each_value { |l| l.smudge!(rate) }
                 { degraded: @lenses.size, rate: rate }
               end
 
-              def clearest_lenses(limit: 3, **)
+              def clearest_lenses(limit: Legion::Extensions::Agentic::Attention.settings[:lens][:report_limit], **)
                 @lenses.values
                        .sort_by { |l| -l.clarity }
                        .first(limit)
                        .map(&:to_h)
               end
 
-              def most_distorted(limit: 3, **)
+              def most_distorted(limit: Legion::Extensions::Agentic::Attention.settings[:lens][:report_limit], **)
                 @lenses.values
                        .sort_by { |l| -l.distortion }
                        .first(limit)

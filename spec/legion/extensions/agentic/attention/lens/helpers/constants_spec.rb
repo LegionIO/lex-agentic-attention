@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 RSpec.describe Legion::Extensions::Agentic::Attention::Lens::Helpers::Constants do
+  let(:defaults) { Legion::Extensions::Agentic::Attention.default_settings[:lens] }
+
   describe 'LENS_TYPES' do
     it 'contains 6 lens types' do
       expect(described_class::LENS_TYPES.size).to eq(6)
@@ -25,9 +27,9 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Lens::Helpers::Constants 
     end
   end
 
-  describe 'MAX_LENSES' do
+  describe 'maximum stack size' do
     it 'is 8' do
-      expect(described_class::MAX_LENSES).to eq(8)
+      expect(defaults[:max_lenses]).to eq(8)
     end
   end
 
@@ -67,23 +69,23 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Lens::Helpers::Constants 
     end
   end
 
-  describe 'LENS_DEFAULTS' do
+  describe 'lens type defaults' do
     it 'has defaults for every lens type' do
       described_class::LENS_TYPES.each do |lt|
-        expect(described_class::LENS_DEFAULTS).to have_key(lt)
+        expect(defaults[:types]).to have_key(lt)
       end
     end
 
     it 'fish_eye has maximum aperture' do
-      expect(described_class::LENS_DEFAULTS[:fish_eye][:aperture]).to eq(1.0)
+      expect(defaults[:types][:fish_eye][:aperture]).to eq(1.0)
     end
 
     it 'polarized has zero distortion' do
-      expect(described_class::LENS_DEFAULTS[:polarized][:distortion]).to eq(0.0)
+      expect(defaults[:types][:polarized][:distortion]).to eq(0.0)
     end
 
     it 'telescopic and microscopic have the highest default magnifications' do
-      mags = described_class::LENS_DEFAULTS.transform_values { |d| d[:magnification] }
+      mags = defaults[:types].transform_values { |d| d[:magnification] }
       high_mags = mags.values.sort.last(2)
       expect(mags[:telescopic]).to be >= high_mags.first
     end

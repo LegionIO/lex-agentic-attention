@@ -54,7 +54,7 @@ module Legion
                 { success: true, source: source, salience: data || 0.0, urgency: salience_map.urgency_level }
               end
 
-              def salience_history(limit: 10, **)
+              def salience_history(limit: Legion::Extensions::Agentic::Attention.settings[:salience][:history_limit], **)
                 { success: true, entries: salience_map.history.last(limit) }
               end
 

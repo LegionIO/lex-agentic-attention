@@ -42,6 +42,21 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Actor::Compute 
     end
   end
 
+  it 'reads the configured cadence and first-run flag directly from the extension' do
+    Legion::Settings.with_overlay(extensions: { agentic: { attention: { salience: { interval_seconds: 3.5, run_now: true } } } }) do
+      expect(actor.time).to eq(3.5)
+      expect(actor.run_now?).to be(true)
+    end
+    expect(actor.time).to eq(12)
+    expect(actor.run_now?).to be(false)
+  end
+
+  it 'rejects a nonpositive timer interval' do
+    Legion::Settings.with_overlay(extensions: { agentic: { attention: { salience: { interval_seconds: 0 } } } }) do
+      expect { actor.time }.to raise_error(ArgumentError, /interval_seconds/)
+    end
+  end
+
   describe '#run_now?' do
     it { expect(actor.run_now?).to be false }
   end

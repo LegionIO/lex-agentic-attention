@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/settings'
+require 'legion/extensions/agentic/attention/priming/helpers/concept_node'
+
 module Legion
   module Extensions
     module Agentic
@@ -9,24 +12,40 @@ module Legion
             class ActivationNetwork
               attr_reader :concepts
 
-              def initialize
+              def initialize(**)
                 @concepts = {}
               end
 
-              def add_concept(name:, domain: :general)
-                @concepts[name] ||= ConceptNode.new(name: name, domain: domain)
-                trim_concepts
+              def add_concept(name:, domain: Legion::Extensions::Agentic::Attention.settings[:priming][:default_domain].to_sym, **)
+                limit = Legion::Extensions::Agentic::Attention.settings[:priming][:max_concepts]
+                raise ArgumentError, 'priming.max_concepts must be a nonnegative integer' unless limit.is_a?(Integer) && limit >= 0
+
+                @concepts[name] ||= Legion::Extensions::Agentic::Attention::Priming::Helpers::ConceptNode.new(name: name, domain: domain)
+                trim_concepts!(limit: limit)
                 @concepts[name]
               end
 
-              def link(name_a, name_b, strength: Constants::DEFAULT_ASSOCIATION_STRENGTH)
-                add_concept(name: name_a) unless @concepts.key?(name_a)
-                add_concept(name: name_b) unless @concepts.key?(name_b)
-                @concepts[name_a].associate(name_b, strength: strength)
-                @concepts[name_b].associate(name_a, strength: strength)
+              def link(name_a, name_b, strength: Legion::Extensions::Agentic::Attention.settings[:priming][:default_association_strength], **)
+                add_concept(name: name_a)
+                add_concept(name: name_b)
+                return false unless @concepts.key?(name_a) && @concepts.key?(name_b)
+
+                [[name_a, name_b], [name_b, name_a]].each do |source, target|
+                  node = @concepts[source]
+                  previous = node.associated_names
+                  node.associate(target, strength: strength)
+                  (previous - node.associated_names).each { |removed| @concepts[removed]&.associations&.delete(source) }
+                end
+                return true if @concepts[name_a].associations.key?(name_b) && @concepts[name_b].associations.key?(name_a)
+
+                # A new edge can lose to a stronger existing association at either end.
+                @concepts[name_a].associations.delete(name_b)
+                @concepts[name_b].associations.delete(name_a)
+                false
               end
 
-              def prime(name, boost: Constants::PRIME_BOOST, source: nil, spread: true)
+              def prime(name, boost: Legion::Extensions::Agentic::Attention.settings[:priming][:prime_boost], source: nil,
+                        spread: Legion::Extensions::Agentic::Attention.settings[:priming][:spread], **)
                 concept = @concepts[name]
                 return nil unless concept
 
@@ -70,7 +89,7 @@ module Legion
                 primed_concepts.size
               end
 
-              def strongest_primes(count = 5)
+              def strongest_primes(count = Legion::Extensions::Agentic::Attention.settings[:priming][:strongest_limit], **)
                 primed_concepts.sort_by { |c| -c.activation }.first(count)
               end
 
@@ -86,12 +105,16 @@ module Legion
               private
 
               def spread_activation(source_name, initial_boost)
+                priming = Legion::Extensions::Agentic::Attention.settings[:priming]
                 visited = Set.new([source_name])
                 queue = [[source_name, initial_boost, 0]]
 
-                while queue.any?
+                # Each concept enters the queue at most once.
+                @concepts.size.times do
+                  break if queue.empty?
+
                   current_name, current_boost, depth = queue.shift
-                  next if depth >= Constants::MAX_SPREAD_HOPS
+                  next if depth >= priming[:max_spread_hops]
 
                   concept = @concepts[current_name]
                   next unless concept
@@ -104,8 +127,8 @@ module Legion
                     next unless neighbor
 
                     strength = concept.association_strength(neighbor_name)
-                    spread_boost = current_boost * Constants::SPREAD_FACTOR * strength
-                    next if spread_boost < Constants::PRIME_THRESHOLD
+                    spread_boost = current_boost * priming[:spread_factor] * strength
+                    next if spread_boost < priming[:prime_threshold]
 
                     neighbor.prime(boost: spread_boost, source: source_name)
                     concept.strengthen_association(neighbor_name)
@@ -114,12 +137,13 @@ module Legion
                 end
               end
 
-              def trim_concepts
-                return unless @concepts.size > Constants::MAX_CONCEPTS
+              def trim_concepts!(limit:)
+                overflow = @concepts.size - limit
+                return unless overflow.positive?
 
-                sorted = @concepts.sort_by { |_, c| c.activation }
-                excess = @concepts.size - Constants::MAX_CONCEPTS
-                sorted.first(excess).each { |name, _| @concepts.delete(name) } # rubocop:disable Style/HashEachMethods
+                removed = @concepts.min_by(overflow) { |_, concept| concept.activation }.map(&:first)
+                removed.each { |name| @concepts.delete(name) }
+                @concepts.each_value { |concept| removed.each { |name| concept.associations.delete(name) } }
               end
             end
           end

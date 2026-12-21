@@ -39,7 +39,7 @@ Domain consolidation gem for attention, perception, and signal processing. Bundl
 
 ## Actors
 
-| Actor | Interval | What It Does |
+| Actor | Default interval | What It Does |
 |-------|----------|--------------|
 | `Arousal::Actor::Update` | Every 30s | Updates arousal level using Yerkes-Dodson model |
 | `Blink::Actor::Decay` | Every 15s | Decays attentional blink suppression window |
@@ -171,6 +171,45 @@ This local helper registers no jobs, routes, timers or subscriptions.
 The 64-character ID format, invalidation rules, Unicode segmentation, and
 Memory's six-cue record format stay fixed. The helper requires
 `legion-settings` 1.4.5 or later for nested defaults.
+
+### Blink, Lens, Priming, Salience and Synesthesia settings
+
+Configure these sections under `extensions.agentic.attention`. Each key can be
+overridden independently, including individual lens properties, source weights
+and urgency thresholds. For example, this configuration pauses lens degradation,
+disables automatic activation spreading and keeps the last 12 salience snapshots.
+
+```json
+{
+  "extensions": {
+    "agentic": {
+      "attention": {
+        "lens": { "smudge_rate": 0 },
+        "priming": { "spread": false },
+        "salience": { "max_history": 12, "source_weights": { "mood": 0 } }
+      }
+    }
+  }
+}
+```
+
+| Section | What to configure |
+| --- | --- |
+| `blink` | `default_blink_duration` starts at 3 seconds. `default_salience`, `salience_threshold`, `miss_threshold` and suppression weights control processing. `max_stimuli` retains 500 stimuli. `recent_limit` and `recent_missed_limit` control report size. |
+| `lens` | `types` holds the default magnification, aperture and distortion for each type. `smudge_rate` defaults to 0.05 and `clean_boost` to 0.1. `max_lenses` limits a stack to 8. Stack weights, clarity thresholds and `report_limit` are configurable. |
+| `priming` | `prime_boost`, `prime_decay` and `prime_threshold` govern activation. `spread`, `spread_factor` and `max_spread_hops` govern propagation. `default_association_strength` starts at 0.5. `max_concepts` and `max_associations` default to 500 and 20. |
+| `salience` | `source_weights`, `violation_weight` and `empathy_climate_scores` govern scoring. `integration_alpha` defaults to 0.3. Tune `novelty_boost`, `conflict_threshold`, `urgency_thresholds`, `trend_window` and `trend_delta` independently. `max_history` retains 50 snapshots and `history_limit` returns 10. |
+| `synesthesia` | `default_strength`, `strength_boost`, `strength_decay` and `trigger_threshold` govern mappings. `max_mappings` and `max_events` default to 200 and 500. `dominant_pairs_limit` and `event_history_limit` control report size. |
+
+Use nonnegative integer limits. Zero history capacity disables retention while
+still allowing the current operation to return its result. A smaller limit
+applies on the next update to the collection. Blink miss counts and rates use
+the retained stimuli. Blink duration stays within 0.5 to 10 seconds.
+
+Blink and Salience read `interval_seconds` and `run_now` when their timers start.
+Both require a positive interval and default to `run_now: false`. Restart the
+timer to apply a cadence change. See [settings.rb](lib/legion/extensions/agentic/attention/settings.rb)
+for every key and default.
 
 ### Helper API changes in 0.1.10
 

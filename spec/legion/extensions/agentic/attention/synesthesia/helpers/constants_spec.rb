@@ -1,29 +1,31 @@
 # frozen_string_literal: true
 
 RSpec.describe Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants do
-  describe 'constants' do
-    it 'defines MAX_MAPPINGS' do
-      expect(described_class::MAX_MAPPINGS).to eq(200)
+  let(:defaults) { Legion::Extensions::Agentic::Attention.default_settings[:synesthesia] }
+
+  describe 'defaults and vocabulary' do
+    it 'defines max mappings' do
+      expect(defaults[:max_mappings]).to eq(200)
     end
 
-    it 'defines MAX_EVENTS' do
-      expect(described_class::MAX_EVENTS).to eq(500)
+    it 'defines max events' do
+      expect(defaults[:max_events]).to eq(500)
     end
 
-    it 'defines DEFAULT_STRENGTH' do
-      expect(described_class::DEFAULT_STRENGTH).to eq(0.5)
+    it 'defines default strength' do
+      expect(defaults[:default_strength]).to eq(0.5)
     end
 
-    it 'defines STRENGTH_BOOST' do
-      expect(described_class::STRENGTH_BOOST).to eq(0.1)
+    it 'defines strength boost' do
+      expect(defaults[:strength_boost]).to eq(0.1)
     end
 
-    it 'defines STRENGTH_DECAY' do
-      expect(described_class::STRENGTH_DECAY).to eq(0.02)
+    it 'defines strength decay' do
+      expect(defaults[:strength_decay]).to eq(0.02)
     end
 
-    it 'defines TRIGGER_THRESHOLD' do
-      expect(described_class::TRIGGER_THRESHOLD).to eq(0.3)
+    it 'defines trigger threshold' do
+      expect(defaults[:trigger_threshold]).to eq(0.3)
     end
 
     it 'defines 8 modalities' do

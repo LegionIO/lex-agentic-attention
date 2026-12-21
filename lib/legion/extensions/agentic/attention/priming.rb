@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
-require_relative 'priming/version'
-require_relative 'priming/helpers/constants'
-require_relative 'priming/helpers/concept_node'
-require_relative 'priming/helpers/activation_network'
-require_relative 'priming/runners/priming'
-require_relative 'priming/client'
+require 'legion/extensions/agentic/attention/priming/version'
+require 'legion/extensions/agentic/attention/priming/helpers/concept_node'
+require 'legion/extensions/agentic/attention/priming/helpers/activation_network'
+require 'legion/extensions/agentic/attention/priming/runners/priming'
+require 'legion/extensions/agentic/attention/priming/client'
 
 module Legion
   module Extensions

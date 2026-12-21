@@ -7,15 +7,8 @@ module Legion
         module Blink
           module Helpers
             module Constants
-              MAX_STIMULI = 500
-              MAX_BLINKS = 200
-
-              DEFAULT_BLINK_DURATION = 3.0
-              MIN_BLINK_DURATION = 0.5
-              MAX_BLINK_DURATION = 10.0
-              RECOVERY_RATE = 0.15
-              SALIENCE_THRESHOLD = 0.6
-              LAG1_SPARING_THRESHOLD = 0.3
+              # Keep recovery finite and bound the suppression window irrespective of configuration.
+              DURATION_RANGE = (0.5..10.0)
 
               PROCESSING_LABELS = {
                 (0.8..)     => :fully_available,

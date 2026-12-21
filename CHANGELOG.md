@@ -2,6 +2,7 @@
 
 ## [0.1.10] - 2026-12-18
 ### Changed
+- Configure Blink, Lens, Priming, Salience and Synesthesia in `extensions.agentic.attention`. Their runners and helpers read the current scoring, decay, activation and retention settings. Blink and Salience timers read their cadence at startup.
 - Register the extension defaults once for hosted and standalone callers. Focus and reference ranking use the active settings, including request overlays and reloads.
 - Use `domain:` for FocusManager and Habituation helpers and `integrated_signals:` for salience map updates. Focus, Salience and Blink runner responses include `success:`.
 - Read focus capacity, scoring weights, tier thresholds, novelty and habituation from `extensions.agentic.attention.focus` once per input batch. Configure the share of ranked slots reserved for recent context with `references.recent_share`.
@@ -10,6 +11,7 @@
 - Focus scoring, tagging and goal relevance now accept `signal:`, deduplication accepts `signals:`, and tier selection accepts `score:` with an optional `source_type:`. These helpers tolerate extra context.
 
 ### Fixed
+- Honor zero retention and smaller limits on updates. Blink miss rates now use the retained stimuli, and Priming and Synesthesia report when capacity prevents a new association or mapping.
 - Load Attention and Priming without a running host. Keep the Priming network on the client and expose only operations on the runner.
 - Keep equal scores in input order and apply novelty only to active salience sources. An empty timer tick reports background urgency with no dominant source.
 - Let the Blink and Salience timers use the same receiver-local state as their runners. Preserve independent clients and injected salience maps.

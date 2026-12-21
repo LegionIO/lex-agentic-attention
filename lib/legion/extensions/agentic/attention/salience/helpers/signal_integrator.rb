@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/settings'
+require 'legion/extensions/agentic/attention/salience/helpers/constants'
+
 module Legion
   module Extensions
     module Agentic
@@ -9,11 +12,12 @@ module Legion
             module SignalIntegrator
               module_function
 
-              def integrate(tick_results: {})
-                Constants::SALIENCE_SOURCES.each_with_object({}) do |source, result|
+              def integrate(tick_results: {}, **)
+                weights = Legion::Extensions::Agentic::Attention.settings[:salience][:source_weights]
+                Legion::Extensions::Agentic::Attention::Salience::Helpers::Constants::SALIENCE_SOURCES.each_with_object({}) do |source, result|
                   data   = tick_results.fetch(source, {}) || {}
                   raw    = extract_raw(source, data)
-                  weight = Constants::SOURCE_WEIGHTS.fetch(source, 0.0)
+                  weight = weights[source]
 
                   result[source] = {
                     raw_salience: raw,
@@ -66,18 +70,14 @@ module Legion
 
               def extract_trust(data)
                 violation_count = (data[:violation_count] || 0).to_f
-                clamp(violation_count * 0.3)
+                clamp(violation_count * Legion::Extensions::Agentic::Attention.settings[:salience][:violation_weight])
               end
 
-              EMPATHY_CLIMATE_SCORES = {
-                adversarial: 1.0,
-                tense:       0.5,
-                neutral:     0.1,
-                harmonious:  0.0
-              }.freeze
-
               def extract_empathy(data)
-                EMPATHY_CLIMATE_SCORES.fetch(data[:climate], 0.0)
+                scores = Legion::Extensions::Agentic::Attention.settings[:salience][:empathy_climate_scores]
+                return 0.0 unless scores.key?(data[:climate])
+
+                scores[data[:climate]]
               end
 
               def extract_volition(data)
