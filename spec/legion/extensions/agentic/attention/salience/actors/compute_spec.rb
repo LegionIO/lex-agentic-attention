@@ -5,6 +5,15 @@ require 'legion/extensions/agentic/attention/salience/actors/compute'
 RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Actor::Compute do
   subject(:actor) { described_class.new }
 
+  it 'keeps salience history on each runner without a client constructor' do
+    runner = Module.new.extend(actor.runner_class)
+    2.times { runner.public_send(actor.runner_function) }
+
+    expect(runner.salience_stats).to include(history_size: 2)
+    expect(Module.new.extend(actor.runner_class).salience_stats).to include(history_size: 0)
+    expect(runner).not_to respond_to(:salience_map)
+  end
+
   describe '#runner_class' do
     it 'points to the Salience runner' do
       expect(actor.runner_class).to eq Legion::Extensions::Agentic::Attention::Salience::Runners::Salience

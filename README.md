@@ -162,8 +162,8 @@ Memory's six-cue record format stay fixed. The helper requires
 
 ```bash
 bundle install
-bundle exec rspec        # 2288 examples, 0 failures
-bundle exec rubocop      # 0 offenses
+bundle exec rspec
+bundle exec rubocop
 ```
 
 ## License

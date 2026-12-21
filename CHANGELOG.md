@@ -8,6 +8,7 @@
 - Focus scoring, tagging and goal relevance now accept `signal:`, deduplication accepts `signals:`, and tier selection accepts `score:` with an optional `source_type:`. These helpers tolerate extra context.
 
 ### Fixed
+- Let the Blink and Salience timers use the same receiver-local state as their runners. Preserve independent clients and injected salience maps.
 - Load the native logging helper when a standalone focus client filters direct requests.
 
 ### Added

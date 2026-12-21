@@ -5,6 +5,16 @@ require 'legion/extensions/agentic/attention/blink/actors/decay'
 RSpec.describe Legion::Extensions::Agentic::Attention::Blink::Actor::Decay do
   subject(:actor) { described_class.new }
 
+  it 'uses the same blink state as the runner without a client constructor' do
+    runner = Module.new.extend(actor.runner_class)
+    allow(Time).to receive(:now).and_return(Time.utc(2026, 1, 1))
+    runner.force_blink
+
+    expect(runner.public_send(actor.runner_function)).to include(success: true, blink_active: true, recovery_level: 0.0)
+    expect(Module.new.extend(actor.runner_class).public_send(actor.runner_function)).to include(blink_active: false)
+    expect(runner).not_to respond_to(:engine)
+  end
+
   describe '#runner_class' do
     it 'points to the AttentionalBlink runner' do
       expect(actor.runner_class).to eq Legion::Extensions::Agentic::Attention::Blink::Runners::AttentionalBlink

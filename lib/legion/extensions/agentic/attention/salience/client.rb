@@ -1,17 +1,19 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/salience/runners/salience'
+
 module Legion
   module Extensions
     module Agentic
       module Attention
         module Salience
           class Client
-            include Runners::Salience
+            include Legion::Extensions::Agentic::Attention::Salience::Runners::Salience
 
-            attr_reader :salience_map
+            public :salience_map
 
             def initialize(salience_map: nil, **)
-              @salience_map = salience_map || Helpers::SalienceMap.new
+              @salience_map = salience_map
             end
           end
         end

@@ -1,5 +1,10 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
+require 'legion/extensions/agentic/attention/salience/helpers/constants'
+require 'legion/extensions/agentic/attention/salience/helpers/signal_integrator'
+require 'legion/extensions/agentic/attention/salience/helpers/salience_map'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,11 +12,16 @@ module Legion
         module Salience
           module Runners
             module Salience
+              include Legion::Logging::Helper
+              # Standalone clients can load this runner without the LegionIO host.
               include Legion::Extensions::Helpers::Lex if Legion::Extensions.const_defined?(:Helpers, false) &&
                                                           Legion::Extensions::Helpers.const_defined?(:Lex, false)
 
+              MAP_INIT_LOCK = Mutex.new
+              private_constant :MAP_INIT_LOCK
+
               def compute_salience(tick_results: {}, **)
-                integrated = Helpers::SignalIntegrator.integrate(tick_results: tick_results)
+                integrated = Legion::Extensions::Agentic::Attention::Salience::Helpers::SignalIntegrator.integrate(tick_results: tick_results)
                 salience_map.update(integrated)
 
                 log.debug("[salience] compute: overall=#{salience_map.overall_salience.round(3)} " \
@@ -60,6 +70,14 @@ module Legion
                   conflict_count: salience_map.conflict_signals.size,
                   trend:          salience_map.salience_trend
                 }
+              end
+
+              private
+
+              def salience_map(**)
+                @salience_map || MAP_INIT_LOCK.synchronize do
+                  @salience_map ||= Legion::Extensions::Agentic::Attention::Salience::Helpers::SalienceMap.new
+                end
               end
             end
           end
