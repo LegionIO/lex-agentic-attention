@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.12] - 2026-12-22
+### Fixed
+- Keep repeated or interleaved project observations from changing another project's attention score. Supply `domain_counts:` to score current signals using committed prior exposures and the current agenda. An empty map starts with no prior exposure. Omitting the keyword preserves standalone focus and habituation history.
+
 ## [0.1.11] - 2026-12-21
 ### Fixed
 - Keep empty Salience ticks at background urgency without changing the measured map, baseline, history or novelty. Ignore missing and unrelated inputs. Explicit zero readings still count as observations.

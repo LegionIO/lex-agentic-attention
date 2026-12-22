@@ -5,7 +5,7 @@ Domain consolidation gem for attention, perception, and signal processing. Bundl
 ## Overview
 
 **Gem**: `lex-agentic-attention`
-**Version**: 0.1.11
+**Version**: 0.1.12
 **Namespace**: `Legion::Extensions::Agentic::Attention`
 
 ## Sub-Modules
@@ -63,8 +63,8 @@ still pass through the usual thresholds. Within a batch, the first direct
 signal for each owner, conversation and exchange wins. Distinct exchanges can
 repeat the same words. Callers own replay protection across batches.
 
-Use a separate client for each independent conversation or owner. Each client
-keeps its manual focus and habituation history in memory.
+A standalone client keeps its manual focus and habituation history in memory.
+Use a separate client for each independent owner when you omit `domain_counts:`.
 
 ```ruby
 require 'legion/extensions/agentic/attention/focus/client'
@@ -74,6 +74,25 @@ incoming = [{ source_type: :human_direct, value: 'Review rollback', exchange_id:
 result = client.filter_signals(signals: incoming)
 # => { success: true, filtered: [...], spotlight: 0, peripheral: 1, background: 0, dropped: 0 }
 ```
+
+When one receiver serves multiple projects, pass `domain_counts:` for each
+batch. The caller selects the current owner and project and supplies counts of
+previously accepted observations. Use `{}` for a new project. Keys must be unique
+nonempty domain names and counts must be nonnegative integers.
+
+```ruby
+client.filter_signals(
+  signals: [{ source_type: :human_direct, domain: 'release_review', salience: 0.9 }],
+  domain_counts: { 'release_review' => 2 },
+  active_wonders: [{ domain: 'release_review', salience: 0.95 }]
+)
+```
+
+Each prior observation contributes the configured rate less decay, floored
+at zero. The current signal adds one exposure before the ceiling and its own
+novelty adjustment apply. Only the supplied agenda can add a goal boost.
+Scoring leaves receiver state unchanged, so retries and restarts with the
+same history give the same result.
 
 In a LegionIO host with the extension loaded, the Economy and Spotlight
 clients also use the host's injected helpers.

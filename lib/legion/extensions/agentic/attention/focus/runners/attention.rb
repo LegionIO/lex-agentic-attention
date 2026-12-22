@@ -16,16 +16,19 @@ module Legion
 
               include Legion::Logging::Helper
 
-              def filter_signals(signals: [], active_wonders: [], **)
+              def filter_signals(signals: [], active_wonders: [], domain_counts: nil, **)
+                unless domain_counts.nil?
+                  counts = Legion::Extensions::Agentic::Attention::Focus::Helpers::Habituation.prior_counts(domain_counts: domain_counts)
+                end
                 return { success: true, filtered: [], spotlight: 0, peripheral: 0, background: 0, dropped: 0 } if signals.empty?
 
                 focus = Legion::Extensions::Agentic::Attention.settings[:focus]
                 Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.validate!(focus: focus)
                 unique = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.deduplicate(signals: signals)
-                scored = score_all(signals: unique, active_wonders: active_wonders, focus: focus)
+                scored = score_all(signals: unique, active_wonders: active_wonders, focus: focus, counts: counts)
                 categorized = categorize(scored_signals: scored, capacity: focus[:capacity])
 
-                habituation_model.decay_all(focus: focus)
+                habituation_model.decay_all(focus: focus) if counts.nil?
 
                 log.debug("[attention] filtered #{signals.size}->#{categorized[:spotlight].size + categorized[:peripheral].size} " \
                           "(spotlight=#{categorized[:spotlight].size} peripheral=#{categorized[:peripheral].size} " \
@@ -82,16 +85,23 @@ module Legion
                 @habituation_model ||= Legion::Extensions::Agentic::Attention::Focus::Helpers::Habituation.new
               end
 
-              def score_all(signals:, active_wonders:, focus:, **)
+              def score_all(signals:, active_wonders:, focus:, counts:, **)
+                # Scoped calls only use the caller's active agenda. A manual
+                # focus held by the receiver belongs to its standalone history.
+                manager = counts.nil? ? focus_manager : Legion::Extensions::Agentic::Attention::Focus::Helpers::FocusManager.new
                 signals.map do |signal|
                   domain = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.extract_domain(signal: signal)
-                  habituation_model.record(domain: domain, focus: focus)
-
                   novelty = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.extract_novelty(signal: signal, focus: focus)
-                  habituation_model.apply_novelty_reset(domain: domain, novelty: novelty, focus: focus)
-
-                  goal_rel = focus_manager.goal_relevance(signal: signal, active_wonders: active_wonders, focus: focus)
-                  hab_level = habituation_model.level(domain: domain)
+                  goal_rel = manager.goal_relevance(signal: signal, active_wonders: active_wonders, focus: focus)
+                  hab_level = if counts.nil?
+                                habituation_model.record(domain: domain, focus: focus)
+                                habituation_model.apply_novelty_reset(domain: domain, novelty: novelty, focus: focus)
+                                habituation_model.level(domain: domain)
+                              else
+                                Legion::Extensions::Agentic::Attention::Focus::Helpers::Habituation.measured_level(
+                                  count: counts.fetch(domain.to_s, 0), novelty: novelty, focus: focus
+                                )
+                              end
                   score = Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.score_signal(
                     signal: signal, habituation_level: hab_level, goal_relevance: goal_rel, focus: focus
                   )
