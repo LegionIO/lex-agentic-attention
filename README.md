@@ -5,7 +5,7 @@ Domain consolidation gem for attention, perception, and signal processing. Bundl
 ## Overview
 
 **Gem**: `lex-agentic-attention`
-**Version**: 0.1.10
+**Version**: 0.1.11
 **Namespace**: `Legion::Extensions::Agentic::Attention`
 
 ## Sub-Modules
@@ -45,7 +45,7 @@ Domain consolidation gem for attention, perception, and signal processing. Bundl
 | `Blink::Actor::Decay` | Every 15s | Decays attentional blink suppression window |
 | `FeatureBinding::Actor::Decay` | Every 30s | Decays bound feature groups |
 | `Regulation::Actor::Update` | Every 60s | Applies top-down/bottom-up regulation updates |
-| `Salience::Actor::Compute` | Every 12s | Recomputes salience. An empty tick stays at background urgency. |
+| `Salience::Actor::Compute` | Every 12s | An idle tick reports background urgency and preserves the last measured state. |
 | `Schema::Actor::Decay` | Every 30s | Decays attention schema entries |
 | `SignalDetection::Actor::Update` | Every 60s | Updates SDT sensitivity (d') and response bias (beta) |
 
@@ -205,6 +205,12 @@ Use nonnegative integer limits. Zero history capacity disables retention while
 still allowing the current operation to return its result. A smaller limit
 applies on the next update to the collection. Blink miss counts and rates use
 the retained stimuli. Blink duration stays within 0.5 to 10 seconds.
+
+Salience records a snapshot only when a recognized source supplies a measurement.
+An idle timer or unrelated tick returns zero overall salience, background urgency
+and no dominant source. It leaves the last measured status, baseline, trend and
+history intact. Explicit zero readings count, including a stable mood or zero
+violations. Only a positive weighted score consumes a source's first novelty boost.
 
 Blink and Salience read `interval_seconds` and `run_now` when their timers start.
 Both require a positive interval and default to `run_now: false`. Restart the

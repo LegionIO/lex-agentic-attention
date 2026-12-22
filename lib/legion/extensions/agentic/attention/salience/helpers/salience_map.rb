@@ -2,6 +2,7 @@
 
 require 'legion/extensions/agentic/attention/settings'
 require 'legion/extensions/agentic/attention/salience/helpers/constants'
+require 'legion/extensions/agentic/attention/salience/helpers/signal_integrator'
 
 module Legion
   module Extensions
@@ -20,6 +21,8 @@ module Legion
               end
 
               def update(integrated_signals:, **)
+                return unless Legion::Extensions::Agentic::Attention::Salience::Helpers::SignalIntegrator.observed?(integrated_signals: integrated_signals)
+
                 salience = Legion::Extensions::Agentic::Attention.settings[:salience]
                 limit = salience[:max_history]
                 raise ArgumentError, 'salience.max_history must be a nonnegative integer' unless limit.is_a?(Integer) && limit >= 0

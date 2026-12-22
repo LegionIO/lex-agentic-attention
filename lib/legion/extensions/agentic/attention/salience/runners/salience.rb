@@ -18,6 +18,13 @@ module Legion
 
               def compute_salience(tick_results: {}, **)
                 integrated = Legion::Extensions::Agentic::Attention::Salience::Helpers::SignalIntegrator.integrate(tick_results: tick_results)
+                # A timer has no input of its own. Keep its neutral response
+                # separate from the receiver's last measured state, including injected maps.
+                unless Legion::Extensions::Agentic::Attention::Salience::Helpers::SignalIntegrator.observed?(integrated_signals: integrated)
+                  return { success: true, overall: 0.0, urgency: :background, dominant_source: nil,
+                           above_baseline: false, conflicts: [], sources: integrated, trend: :stable }
+                end
+
                 salience_map.update(integrated_signals: integrated)
 
                 log.debug("[salience] compute: overall=#{salience_map.overall_salience.round(3)} " \

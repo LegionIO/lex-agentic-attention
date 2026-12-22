@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.11] - 2026-12-21
+### Fixed
+- Keep empty Salience ticks at background urgency without changing the measured map, baseline, history or novelty. Ignore missing and unrelated inputs. Explicit zero readings still count as observations.
+
 ## [0.1.10] - 2026-12-18
 ### Changed
 - Configure Blink, Lens, Priming, Salience and Synesthesia in `extensions.agentic.attention`. Their runners and helpers read the current scoring, decay, activation and retention settings. Blink and Salience timers read their cadence at startup.

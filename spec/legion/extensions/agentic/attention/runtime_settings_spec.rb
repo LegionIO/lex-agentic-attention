@@ -113,7 +113,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention do
 
   it 'uses partial source and urgency settings and applies a smaller history cap on the next tick' do
     client = Legion::Extensions::Agentic::Attention::Salience::Client.new
-    3.times { client.compute_salience }
+    3.times { client.compute_salience(tick_results: { mood: { stability: 1.0 } }) }
     salience = {
       source_weights: { emotion: 0.6, mood: 0.0 }, urgency_thresholds: { critical: 0.6, high: 0.5, moderate: 0.3 },
       integration_alpha: 1.0, novelty_boost: 0.0, max_history: 2, history_limit: 1, trend_window: 2,
@@ -133,7 +133,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention do
 
     expect(client.salience_status).to include(urgency: :moderate, trend: :rising)
     Legion::Settings.with_overlay(extensions: { agentic: { attention: { salience: { max_history: 0 } } } }) do
-      client.compute_salience
+      client.compute_salience(tick_results: { mood: { stability: 1.0 } })
       expect(client.salience_history[:entries]).to be_empty
     end
   end

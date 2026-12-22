@@ -4,7 +4,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Helpers::Salien
   subject(:map) { described_class.new }
 
   let(:low_signals) do
-    Legion::Extensions::Agentic::Attention::Salience::Helpers::SignalIntegrator.integrate(tick_results: {})
+    Legion::Extensions::Agentic::Attention::Salience::Helpers::SignalIntegrator.integrate(tick_results: { emotion: { arousal: 0.0 } })
   end
 
   let(:high_signals) do
@@ -18,6 +18,26 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Helpers::Salien
   end
 
   describe '#update' do
+    it 'ignores missing observations on both new and populated maps' do
+      placeholders = Legion::Extensions::Agentic::Attention::Salience::Helpers::SignalIntegrator.integrate(tick_results: {})
+      map.update(integrated_signals: placeholders)
+      expect(map.history).to be_empty
+      expect(map.current_map).to be_empty
+      map.update(integrated_signals: high_signals)
+      saved = map.to_h
+      map.update(integrated_signals: {})
+      map.update(integrated_signals: placeholders)
+      expect(map.to_h).to eq(saved)
+      expect(map.history.size).to eq(1)
+    end
+
+    it 'retains explicitly supplied weights without requiring raw source metadata' do
+      map.update(integrated_signals: { emotion: { weighted: 0.1, signal_data: {} } })
+      expect(map.overall_salience).to eq(0.3)
+      map.update(integrated_signals: { emotion: { weighted: 0.0 } })
+      expect(map.history.map { |entry| entry[:overall] }).to eq([0.3, 0.0])
+    end
+
     it 'returns a snapshot hash' do
       result = map.update(integrated_signals: low_signals)
       expect(result).to be_a(Hash)

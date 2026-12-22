@@ -24,6 +24,54 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Runners::Salien
       end
     end
 
+    it 'ignores unrelated phases and placeholders without replacing measured state' do
+      client.compute_salience(tick_results: { mood: { stability: 0.5 } })
+      status = client.salience_status
+      empty = [nil, {}, { unrelated: { arousal: 0.5 } }, { emotion: nil }, { emotion: {} }, { mood: { stability: nil } },
+               { emotion: [] }, { mood: { stability: 'unknown' } }, { emotion: { arousal: Float::NAN } },
+               { curiosity: { success: true } }, { empathy: { climate: :unknown } }, { attention: { total: 10 } }]
+      empty.each do |tick|
+        result = client.compute_salience(tick_results: tick)
+        expect(result).to include(success: true, overall: 0.0, urgency: :background, dominant_source: nil)
+        expect(result[:sources].size).to eq(8)
+        expect(client.salience_status).to eq(status)
+      end
+      expect(client.salience_stats).to include(history_size: 1)
+    end
+
+    it 'records deliberate zero readings across all sources and reserves novelty for the first positive score' do
+      sources = { emotion: { gut_strength: 0 }, mood: { stability: 1 }, attention: { spotlight_count: 0, total: 10 },
+                  curiosity: { top_salience: 0 }, homeostasis: { worst_deviation: 0 }, trust: { violation_count: 0 },
+                  empathy: { climate: :harmonious }, volition: { intention_salience: 0 } }
+      sources.each do |source, data|
+        result = client.compute_salience(tick_results: { source => data })
+        expect(result).to include(overall: 0.0, urgency: :background, dominant_source: nil)
+        expect(result[:sources][source][:signal_data]).to eq(data)
+      end
+      expect(client.salience_stats).to include(history_size: 8)
+      expect(client.compute_salience(tick_results: { emotion: { arousal: 0.5 } })).to include(overall: 0.3)
+      expect(client.compute_salience(tick_results: { emotion: { arousal: 0.0 } })).to include(overall: 0.0)
+      expect(client.salience_status).to include(overall: 0.0, dominant: nil, baseline: be_within(0.0001).of(0.063))
+      expect(client.salience_stats).to include(history_size: 10)
+    end
+
+    it 'honors zero weight without spending novelty and retains only real observations' do
+      signals = { emotion: { arousal: 0.5 } }
+      salience = { source_weights: { emotion: 0 }, max_history: 1 }
+      Legion::Settings.with_overlay(extensions: { agentic: { attention: { salience: salience } } }) do
+        result = client.compute_salience(tick_results: signals)
+        expect(result).to include(overall: 0.0, dominant_source: nil)
+        expect(result[:sources][:emotion]).to include(raw_salience: 0.5, weighted: 0.0)
+        history = client.salience_history[:entries]
+        expect(history.size).to eq(1)
+        client.compute_salience
+        expect(client.salience_history[:entries]).to eq(history)
+      end
+
+      expect(client.compute_salience(tick_results: signals)).to include(overall: 0.3, dominant_source: :emotion)
+      expect(client.salience_stats[:history_size]).to eq(2)
+    end
+
     context 'with emotion tick_results' do
       let(:tick_results) { { emotion: { arousal: 0.9, gut_strength: 0.7 } } }
 
@@ -111,13 +159,13 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Runners::Salien
     end
 
     it 'respects the limit parameter' do
-      5.times { client.compute_salience(tick_results: {}) }
+      5.times { client.compute_salience(tick_results: { trust: { violation_count: 0 } }) }
       result = client.salience_history(limit: 3)
-      expect(result[:entries].size).to be <= 3
+      expect(result[:entries].size).to eq(3)
     end
 
     it 'accumulates entries across compute calls' do
-      3.times { client.compute_salience(tick_results: {}) }
+      3.times { client.compute_salience(tick_results: { trust: { violation_count: 0 } }) }
       result = client.salience_history(limit: 10)
       expect(result[:entries].size).to eq(3)
     end
@@ -135,8 +183,10 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Runners::Salien
       expect(client.salience_stats[:history_size]).to eq(0)
     end
 
-    it 'increments history_size after compute calls' do
+    it 'increments history_size only for measured ticks' do
       client.compute_salience(tick_results: {})
+      expect(client.salience_stats[:history_size]).to eq(0)
+      client.compute_salience(tick_results: { emotion: { arousal: 0.0 } })
       expect(client.salience_stats[:history_size]).to eq(1)
     end
   end
