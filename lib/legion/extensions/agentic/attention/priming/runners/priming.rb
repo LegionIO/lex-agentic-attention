@@ -20,38 +20,52 @@ module Legion
                 boost = Legion::Extensions::Agentic::Attention.settings[:priming][:prime_boost] if boost.nil?
                 network.add_concept(name: name)
                 concept = network.prime(name, boost: boost, source: source, spread: spread)
-                return { success: false, reason: :not_found } unless concept
+                unless concept
+                  log.warn { 'action=prime_concept status=skipped reason=not_found' }
+                  return { success: false, reason: :not_found }
+                end
 
-                log.debug("[priming] primed #{name} activation=#{concept.activation.round(4)} spread=#{spread}")
+                log.debug do
+                  "action=prime_concept activation=#{concept.activation.round(4)} " \
+                    "active=#{network.active_prime_count}"
+                end
                 { success: true, concept: concept.to_h, active_primes: network.active_prime_count }
               end
 
               def add_concept(name:, domain: Legion::Extensions::Agentic::Attention.settings[:priming][:default_domain].to_sym, **)
                 concept = network.add_concept(name: name, domain: domain)
-                return { success: false, reason: :capacity_full } unless concept
+                unless concept
+                  log.warn { 'action=add_concept status=skipped reason=capacity_full' }
+                  return { success: false, reason: :capacity_full }
+                end
 
+                log.debug { "action=add_concept concepts=#{network.concept_count}" }
                 { success: true, concept: concept.to_h }
               end
 
               def link_concepts(name_a:, name_b:, strength: nil, **)
                 strength = Legion::Extensions::Agentic::Attention.settings[:priming][:default_association_strength] if strength.nil?
                 linked = network.link(name_a, name_b, strength: strength)
-                return { success: false, reason: :capacity_full } if linked == false
+                if linked == false
+                  log.warn { 'action=link_concepts status=skipped reason=capacity_full' }
+                  return { success: false, reason: :capacity_full }
+                end
 
-                log.debug("[priming] linked #{name_a} <-> #{name_b} strength=#{strength}")
+                log.debug { "action=link_concepts strength=#{strength}" }
                 { success: true, name_a: name_a, name_b: name_b, strength: strength }
               end
 
               def update_priming(**)
                 network.decay_all
                 primed = network.primed_concepts
-                log.debug("[priming] tick: concepts=#{network.concept_count} active=#{primed.size}")
+                log.debug { "action=update_priming concepts=#{network.concept_count} active=#{primed.size}" } if network.concept_count.positive?
                 { success: true, active_primes: primed.size, concept_count: network.concept_count }
               end
 
               def check_primed(name:, **)
                 activation = network.activation_for(name)
                 concept = network.concepts[name]
+                log.debug { "action=check_primed found=#{!concept.nil?} activation=#{activation.round(4)}" }
                 {
                   success:    true,
                   name:       name,
@@ -63,6 +77,7 @@ module Legion
 
               def primed_concepts(domain: nil, **)
                 concepts = domain ? network.primed_in_domain(domain) : network.primed_concepts
+                log.debug { "action=primed_concepts count=#{concepts.size}" }
                 {
                   success:  true,
                   concepts: concepts.map { |c| { name: c.name, activation: c.activation.round(4), domain: c.domain } },
@@ -72,6 +87,7 @@ module Legion
 
               def strongest_primes(count: Legion::Extensions::Agentic::Attention.settings[:priming][:strongest_limit], **)
                 top = network.strongest_primes(count)
+                log.debug { "action=strongest_primes count=#{top.size}" }
                 {
                   success: true,
                   primes:  top.map { |c| { name: c.name, activation: c.activation.round(4), domain: c.domain } },
@@ -81,6 +97,7 @@ module Legion
 
               def neighbors_for(name:, **)
                 nbrs = network.neighbors(name)
+                log.debug { "action=neighbors_for count=#{nbrs.size}" }
                 {
                   success:   true,
                   name:      name,
@@ -90,6 +107,7 @@ module Legion
               end
 
               def priming_stats(**)
+                log.debug { "action=priming_stats concepts=#{network.concept_count}" }
                 { success: true, stats: network.to_h }
               end
 

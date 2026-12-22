@@ -30,10 +30,11 @@ module Legion
 
                 habituation_model.decay_all(focus: focus) if counts.nil?
 
-                log.debug("[attention] filtered #{signals.size}->#{categorized[:spotlight].size + categorized[:peripheral].size} " \
-                          "(spotlight=#{categorized[:spotlight].size} peripheral=#{categorized[:peripheral].size} " \
-                          "background=#{categorized[:background].size} dropped=#{categorized[:dropped]})")
-
+                log.debug do
+                  "action=filter_signals input=#{signals.size} duplicates=#{signals.size - unique.size} scoped=#{!counts.nil?} " \
+                    "spotlight=#{categorized[:spotlight].size} peripheral=#{categorized[:peripheral].size} " \
+                    "background=#{categorized[:background].size} dropped=#{categorized[:dropped]}"
+                end
                 {
                   success:    true,
                   filtered:   categorized[:spotlight] + categorized[:peripheral],
@@ -47,6 +48,7 @@ module Legion
               def attention_status(**)
                 focus = Legion::Extensions::Agentic::Attention.settings[:focus]
                 Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.validate!(focus: focus)
+                log.debug { "action=attention_status focused=#{focus_manager.manual_focus.size} capacity=#{focus[:capacity]}" }
                 {
                   success:            true,
                   manual_focus:       focus_manager.manual_focus,
@@ -59,20 +61,33 @@ module Legion
 
               def focus_on(domain:, reason: nil, **)
                 result = focus_manager.focus_on(domain: domain, reason: reason)
-                log.info("[attention] focus_on #{domain}: #{result}")
+                case result
+                when :capacity_full
+                  log.warn { 'action=focus_on status=capacity_full setting=focus.max_manual_focus' }
+                when :focused
+                  log.info { "action=focus_on status=focused count=#{focus_manager.manual_focus.size}" }
+                else
+                  log.debug { "action=focus_on status=#{result}" }
+                end
                 { success: result != :capacity_full, status: result, domain: domain }
               end
 
               def release_focus(domain:, **)
                 result = focus_manager.release(domain: domain)
-                log.info("[attention] release_focus #{domain}: #{result}")
+                if result == :released
+                  log.info { "action=release_focus status=released count=#{focus_manager.manual_focus.size}" }
+                else
+                  log.debug { "action=release_focus status=#{result}" }
+                end
                 { success: result == :released, status: result, domain: domain }
               end
 
               def habituation_stats(**)
                 focus = Legion::Extensions::Agentic::Attention.settings[:focus]
                 Legion::Extensions::Agentic::Attention::Focus::Helpers::Focus.validate!(focus: focus)
-                { success: true, domains: habituation_model.stats, habituated: habituation_model.habituated_domains(focus: focus) }
+                domains = habituation_model.stats
+                log.debug { "action=habituation_stats domains=#{domains.size}" }
+                { success: true, domains: domains, habituated: habituation_model.habituated_domains(focus: focus) }
               end
 
               private

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,6 +9,7 @@ module Legion
         module Lighthouse
           module Runners
             module CognitiveLighthouse
+              include Legion::Logging::Helper
               extend self
 
               include Legion::Extensions::Helpers::Lex if defined?(Legion::Extensions::Helpers::Lex)
@@ -21,10 +24,10 @@ module Legion
                   luminosity:  luminosity,
                   sweep_angle: sweep_angle
                 )
-                log.debug("[lighthouse] lit beacon: type=#{beacon_type} domain=#{domain} " \
-                          "luminosity=#{beacon.luminosity}")
+                log.debug { "action=light_beacon luminosity=#{beacon.luminosity}" }
                 { success: true, beacon: beacon.to_h }
               rescue ArgumentError => e
+                handle_exception(e, level: :warn, operation: :light_beacon)
                 { success: false, error: e.message }
               end
 
@@ -32,20 +35,20 @@ module Legion
                 eng = resolve_engine(engine)
                 fog = eng.create_fog(fog_type: fog_type, domain: domain,
                                      density: density, extent: extent)
-                log.debug("[lighthouse] created fog: type=#{fog_type} domain=#{domain} " \
-                          "density=#{fog.density}")
+                log.debug { "action=create_fog density=#{fog.density}" }
                 { success: true, fog: fog.to_h }
               rescue ArgumentError => e
+                handle_exception(e, level: :warn, operation: :create_fog)
                 { success: false, error: e.message }
               end
 
               def sweep(beacon_id:, fog_id:, engine: nil, **)
                 eng    = resolve_engine(engine)
                 result = eng.sweep(beacon_id: beacon_id, fog_id: fog_id)
-                log.debug("[lighthouse] sweep: beacon=#{beacon_id} fog=#{fog_id} " \
-                          "reduction=#{result[:reduction]}")
+                log.debug { "action=sweep reduction=#{result[:reduction]}" }
                 { success: true, **result }
               rescue ArgumentError => e
+                handle_exception(e, level: :warn, operation: :sweep)
                 { success: false, error: e.message }
               end
 
@@ -54,12 +57,15 @@ module Legion
                 results = eng.all_beacons
                 results = results.select { |b| b.domain == domain.to_s } if domain
                 results = results.select { |b| b.beacon_type == beacon_type.to_sym } if beacon_type
+                log.debug { "action=list_beacons count=#{results.size}" }
                 { success: true, beacons: results.map(&:to_h), count: results.size }
               end
 
               def navigation_status(engine: nil, **)
                 eng = resolve_engine(engine)
-                { success: true, report: eng.visibility_report }
+                report = eng.visibility_report
+                log.debug { "action=navigation_status beacons=#{report[:total_beacons]}" }
+                { success: true, report: report }
               end
 
               private

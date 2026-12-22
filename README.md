@@ -5,7 +5,7 @@ Domain consolidation gem for attention, perception, and signal processing. Bundl
 ## Overview
 
 **Gem**: `lex-agentic-attention`
-**Version**: 0.1.12
+**Version**: 0.1.13
 **Namespace**: `Legion::Extensions::Agentic::Attention`
 
 ## Sub-Modules
@@ -242,6 +242,12 @@ Pass `domain:` to the FocusManager and Habituation helpers. Clients keep their
 existing `focus_on(domain:)` and `release_focus(domain:)` calls. A custom map
 passed to `Salience::Client.new(salience_map:)` must accept
 `update(integrated_signals:)`. Use the Priming client to inspect its network.
+
+## Reading the logs
+
+With debug logging enabled, follow `action=reference_cues` and `action=rank_references` to see how many candidates were eligible, matched the query or filled recent slots. The counts omit query text and record IDs. `action=filter_signals` reports deduplication, whether the caller supplied prior exposures, and the number of signals in each tier.
+
+An empty timer produces no attention event. An unrelated nonempty salience input reports `reason=no_observed_source`. A real zero reading produces a score. Manual focus changes appear at info level. A full focus list produces a warning naming `focus.max_manual_focus` so the operator can release a slot or adjust the limit.
 
 ## Development
 

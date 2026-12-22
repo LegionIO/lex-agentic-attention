@@ -25,8 +25,7 @@ module Legion
                   distortion:    distortion,
                   aperture:      aperture
                 )
-                log.debug("[cognitive_lens] created lens id=#{lens.id} type=#{lens_type} " \
-                          "mag=#{lens.magnification.round(2)} clarity=#{lens.clarity.round(2)}")
+                log.debug { "action=create_lens magnification=#{lens.magnification.round(2)} clarity=#{lens.clarity.round(2)}" }
                 { success: true, lens: lens.to_h }
               rescue ArgumentError => e
                 handle_exception(e, level: :warn, operation: :create_lens)
@@ -38,7 +37,7 @@ module Legion
 
                 eng    = engine || lens_engine
                 result = eng.stack_lenses(lens_ids: lens_ids, stack_id: stack_id)
-                log.debug("[cognitive_lens] stacked #{lens_ids.size} lenses stack_id=#{result[:stack_id]}")
+                log.debug { "action=stack_lenses count=#{lens_ids.size}" }
                 { success: true, stack_id: result[:stack_id], stack: result[:stack].to_h }
               rescue ArgumentError => e
                 handle_exception(e, level: :warn, operation: :stack_lenses)
@@ -48,6 +47,10 @@ module Legion
               def view_through_stack(stack_id:, content:, engine: nil, **)
                 eng    = engine || lens_engine
                 result = eng.view_through_stack(stack_id: stack_id, content: content)
+                log.debug do
+                  "action=view_through_stack magnification=#{result[:combined_magnification]} " \
+                    "clarity=#{result[:stack_clarity]}"
+                end
                 { success: true, **result }
               rescue ArgumentError => e
                 handle_exception(e, level: :warn, operation: :view_through_stack)
@@ -57,25 +60,28 @@ module Legion
               def degrade_all(rate: Legion::Extensions::Agentic::Attention.settings[:lens][:smudge_rate], engine: nil, **)
                 eng    = engine || lens_engine
                 result = eng.degrade_all!(rate: rate)
-                log.debug("[cognitive_lens] degraded #{result[:degraded]} lenses at rate=#{rate}")
+                log.debug { "action=degrade_all degraded=#{result[:degraded]}" } if result[:degraded].positive?
                 { success: true, **result }
               end
 
               def lens_report(engine: nil, **)
                 eng    = engine || lens_engine
                 report = eng.lens_report
+                log.debug { "action=lens_report lenses=#{report[:lens_count]} stacks=#{report[:stack_count]}" }
                 { success: true, **report }
               end
 
               def clearest_lenses(limit: Legion::Extensions::Agentic::Attention.settings[:lens][:report_limit], engine: nil, **)
                 eng = engine || lens_engine
                 lenses = eng.clearest_lenses(limit: limit)
+                log.debug { "action=clearest_lenses count=#{lenses.size}" }
                 { success: true, lenses: lenses }
               end
 
               def most_distorted(limit: Legion::Extensions::Agentic::Attention.settings[:lens][:report_limit], engine: nil, **)
                 eng = engine || lens_engine
                 lenses = eng.most_distorted(limit: limit)
+                log.debug { "action=most_distorted count=#{lenses.size}" }
                 { success: true, lenses: lenses }
               end
 

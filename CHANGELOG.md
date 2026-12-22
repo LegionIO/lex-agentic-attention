@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.13] - 2026-12-22
+### Changed
+- Report attention decisions, observed salience, reference selection, rejection reasons and active maintenance through the native logger. Debug fields are computed lazily. Empty timers stay quiet.
+- Record manual focus changes and capacity refusals without logging domains, labels, exchanged text or record IDs. Route handled runner exceptions through `handle_exception`.
+
 ## [0.1.12] - 2026-12-22
 ### Fixed
 - Keep repeated or interleaved project observations from changing another project's attention score. Supply `domain_counts:` to score current signals using committed prior exposures and the current agenda. An empty map starts with no prior exposure. Omitting the keyword preserves standalone focus and habituation history.
