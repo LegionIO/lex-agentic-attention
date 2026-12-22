@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/settings'
+require 'legion/extensions/agentic/attention/lens/helpers/lens'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,17 +10,17 @@ module Legion
         module Lens
           module Helpers
             class LensStack
-              include Constants
-
               attr_reader :lenses
 
-              def initialize
+              def initialize(**)
                 @lenses = []
               end
 
               def push_lens(lens)
-                raise ArgumentError, 'expected a Lens instance' unless lens.is_a?(Lens)
-                raise ArgumentError, "stack is full (max #{Constants::MAX_LENSES})" if @lenses.size >= Constants::MAX_LENSES
+                raise ArgumentError, 'expected a Lens instance' unless lens.is_a?(Legion::Extensions::Agentic::Attention::Lens::Helpers::Lens)
+
+                max_lenses = Legion::Extensions::Agentic::Attention.settings[:lens][:max_lenses]
+                raise ArgumentError, "stack is full (max #{max_lenses})" if @lenses.size >= max_lenses
 
                 @lenses << lens
                 self
@@ -40,7 +43,7 @@ module Legion
 
                 # Sub-linear compounding via exponent to avoid extreme values
                 base = @lenses.reduce(1.0) { |acc, l| acc * l.magnification }
-                base**Constants::STACK_MAGNIFICATION_EXPONENT
+                base**Legion::Extensions::Agentic::Attention.settings[:lens][:stack_magnification_exponent]
               end
 
               def combined_distortion
@@ -49,15 +52,15 @@ module Legion
                 max_dist   = @lenses.map(&:distortion).max
                 mean_dist  = @lenses.sum(&:distortion) / @lenses.size
                 # Blend toward worst distortion
-                ((max_dist * Constants::STACK_DISTORTION_BLEND) +
-                 (mean_dist * (1.0 - Constants::STACK_DISTORTION_BLEND))).clamp(0.0, 1.0).round(10)
+                blend = Legion::Extensions::Agentic::Attention.settings[:lens][:stack_distortion_blend]
+                ((max_dist * blend) + (mean_dist * (1.0 - blend))).clamp(0.0, 1.0).round(10)
               end
 
               def stack_clarity
                 return 1.0 if @lenses.empty?
 
                 base = @lenses.map(&:clarity).min
-                decay = Constants::STACK_CLARITY_DECAY**(@lenses.size - 1)
+                decay = Legion::Extensions::Agentic::Attention.settings[:lens][:stack_clarity_decay]**(@lenses.size - 1)
                 (base * decay).clamp(0.0, 1.0).round(10)
               end
 
@@ -114,7 +117,7 @@ module Legion
                 return value if dist.zero?
 
                 # Barrel distortion pushes values toward extremes
-                noise = (value - 0.5).abs * dist * 0.2
+                noise = (value - 0.5).abs * dist * Legion::Extensions::Agentic::Attention.settings[:lens][:distortion_scale]
                 sign  = value >= 0.5 ? 1 : -1
                 (value + (sign * noise)).clamp(0.0, 1.0)
               end

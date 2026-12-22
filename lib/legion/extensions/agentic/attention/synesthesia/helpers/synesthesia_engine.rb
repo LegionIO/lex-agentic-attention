@@ -1,5 +1,11 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/settings'
+require 'legion/logging'
+require 'legion/extensions/agentic/attention/synesthesia/helpers/constants'
+require 'legion/extensions/agentic/attention/synesthesia/helpers/sensory_mapping'
+require 'legion/extensions/agentic/attention/synesthesia/helpers/synesthetic_event'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,21 +13,22 @@ module Legion
         module Synesthesia
           module Helpers
             class SynesthesiaEngine
-              include Constants
+              include Legion::Logging::Helper
 
               attr_reader :mappings, :events
 
-              def initialize
+              def initialize(**)
                 @mappings = {}
                 @events   = []
               end
 
               def register_mapping(source_modality:, target_modality:, trigger_pattern:,
-                                   response_pattern:, strength: DEFAULT_STRENGTH, **)
-                return invalid_modality_error(:source_modality) unless MODALITIES.include?(source_modality)
-                return invalid_modality_error(:target_modality) unless MODALITIES.include?(target_modality)
+                                   response_pattern:, strength: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:default_strength], **)
+                modalities = Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants::MODALITIES
+                return invalid_modality_error(:source_modality) unless modalities.include?(source_modality)
+                return invalid_modality_error(:target_modality) unless modalities.include?(target_modality)
 
-                mapping = SensoryMapping.new(
+                mapping = Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::SensoryMapping.new(
                   source_modality:  source_modality,
                   target_modality:  target_modality,
                   trigger_pattern:  trigger_pattern,
@@ -29,24 +36,25 @@ module Legion
                   strength:         strength
                 )
 
-                @mappings[mapping.id] = mapping
-                prune_mappings! if @mappings.size > MAX_MAPPINGS
+                update_mappings!(limit: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:max_mappings], pending: mapping)
+                return { success: false, error: :capacity_full } unless @mappings.key?(mapping.id)
 
-                # rubocop:disable-next Legion/HelperMigration/DirectLogging
-                Legion::Logging.debug("[cognitive_synesthesia] mapping registered id=#{mapping.id[0..7]} " \
-                                      "#{source_modality}->#{target_modality} strength=#{strength.round(2)}")
+                log.debug("[cognitive_synesthesia] mapping registered id=#{mapping.id[0..7]} " \
+                          "#{source_modality}->#{target_modality} strength=#{strength.round(2)}")
 
                 { success: true, mapping_id: mapping.id, source_modality: source_modality,
                   target_modality: target_modality }
               end
 
               def trigger(source_modality:, input:, **)
-                active = active_mappings_for(source_modality)
-                return { success: true, events: [], triggered_count: 0 } if active.empty?
+                synesthesia = Legion::Extensions::Agentic::Attention.settings[:synesthesia]
+                limit = synesthesia[:max_events]
+                raise ArgumentError, 'synesthesia.max_events must be a nonnegative integer' unless limit.is_a?(Integer) && limit >= 0
 
-                triggered_events = active.map do |mapping|
-                  fire_event(mapping, input)
-                end
+                update_mappings!(limit: synesthesia[:max_mappings])
+                triggered_events = active_mappings_for(source_modality).map { |mapping| fire_event(mapping, input) }
+                @events.concat(triggered_events)
+                @events.shift(@events.size - limit) if @events.size > limit
 
                 { success: true, events: triggered_events.map(&:to_h), triggered_count: triggered_events.size }
               end
@@ -55,7 +63,7 @@ module Legion
                 @mappings.each_value(&:decay!)
                 removed = prune_weak_mappings!
 
-                Legion::Logging.debug("[cognitive_synesthesia] decay_mappings! removed=#{removed} remaining=#{@mappings.size}") # rubocop:disable Legion/HelperMigration/DirectLogging
+                log.debug("[cognitive_synesthesia] decay_mappings! removed=#{removed} remaining=#{@mappings.size}")
                 { success: true, mappings_removed: removed, mappings_remaining: @mappings.size }
               end
 
@@ -63,13 +71,14 @@ module Legion
                 return 0.0 if @mappings.empty?
 
                 pairs = active_mapping_pairs
-                total_possible = (MODALITIES.size * (MODALITIES.size - 1)).to_f
+                count = Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants::MODALITIES.size
+                total_possible = (count * (count - 1)).to_f
                 return 0.0 if total_possible.zero?
 
                 (pairs.size.to_f / total_possible).clamp(0.0, 1.0).round(10)
               end
 
-              def dominant_modality_pairs(limit: 5, **)
+              def dominant_modality_pairs(limit: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:dominant_pairs_limit], **)
                 pair_counts = Hash.new(0)
                 @mappings.each_value do |m|
                   next unless m.active?
@@ -81,7 +90,7 @@ module Legion
                 sorted.map { |pair, count| { pair: pair, activation_count: count } }
               end
 
-              def event_history(limit: 20, **)
+              def event_history(limit: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:event_history_limit], **)
                 recent = @events.last(limit)
                 { success: true, events: recent.map(&:to_h), count: recent.size }
               end
@@ -97,18 +106,19 @@ module Legion
                 {
                   covered_modalities: covered.to_a.sort,
                   coverage_count:     covered.size,
-                  total_modalities:   MODALITIES.size
+                  total_modalities:   Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants::MODALITIES.size
                 }
               end
 
               def synesthesia_report(**)
                 richness = cross_modal_richness
+                labels = Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants::RICHNESS_LABELS
                 {
                   mapping_count:           @mappings.size,
                   active_mapping_count:    @mappings.values.count(&:active?),
                   event_count:             @events.size,
                   cross_modal_richness:    richness,
-                  richness_label:          Constants.label_for(RICHNESS_LABELS, richness),
+                  richness_label:          Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants.label_for(labels, richness),
                   dominant_modality_pairs: dominant_modality_pairs,
                   modality_coverage:       modality_coverage
                 }
@@ -117,7 +127,8 @@ module Legion
               private
 
               def invalid_modality_error(field)
-                { success: false, error: :invalid_modality, field: field, valid_modalities: MODALITIES }
+                { success: false, error: :invalid_modality, field: field,
+                  valid_modalities: Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants::MODALITIES }
               end
 
               def active_mappings_for(source_modality)
@@ -127,18 +138,15 @@ module Legion
               def fire_event(mapping, input)
                 mapping.activate!
                 intensity = mapping.strength.clamp(0.0, 1.0)
-                event = SynestheticEvent.new(
+                event = Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::SynestheticEvent.new(
                   mapping_id:    mapping.id,
                   source_input:  input,
                   target_output: build_target_output(mapping, input),
                   intensity:     intensity
                 )
-                @events << event
-                @events.shift while @events.size > MAX_EVENTS
 
-                # rubocop:disable-next Legion/HelperMigration/DirectLogging
-                Legion::Logging.debug("[cognitive_synesthesia] event fired id=#{event.id[0..7]} " \
-                                      "mapping=#{mapping.id[0..7]} intensity=#{intensity.round(2)}")
+                log.debug("[cognitive_synesthesia] event fired id=#{event.id[0..7]} " \
+                          "mapping=#{mapping.id[0..7]} intensity=#{intensity.round(2)}")
                 event
               end
 
@@ -157,8 +165,11 @@ module Legion
                 end.uniq
               end
 
-              def prune_mappings!
-                overflow = @mappings.size - MAX_MAPPINGS
+              def update_mappings!(limit:, pending: nil)
+                raise ArgumentError, 'synesthesia.max_mappings must be a nonnegative integer' unless limit.is_a?(Integer) && limit >= 0
+
+                @mappings[pending.id] = pending if pending
+                overflow = @mappings.size - limit
                 return if overflow <= 0
 
                 ids_to_prune = @mappings.min_by(overflow) { |_, m| m.strength }.map(&:first)

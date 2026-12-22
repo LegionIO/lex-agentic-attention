@@ -5,8 +5,6 @@ require 'spec_helper'
 RSpec.describe Legion::Extensions::Agentic::Attention::Priming::Helpers::ActivationNetwork do
   subject(:network) { described_class.new }
 
-  let(:constants) { Legion::Extensions::Agentic::Attention::Priming::Helpers::Constants }
-
   describe '#initialize' do
     it 'starts empty' do
       expect(network.concepts).to eq({})

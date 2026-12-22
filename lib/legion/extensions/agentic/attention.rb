@@ -1,30 +1,31 @@
 # frozen_string_literal: true
 
-require_relative 'attention/version'
-require_relative 'attention/focus'
-require_relative 'attention/economy'
-require_relative 'attention/regulation'
-require_relative 'attention/schema'
-require_relative 'attention/spotlight'
-require_relative 'attention/switching'
-require_relative 'attention/blink'
-require_relative 'attention/telescope'
-require_relative 'attention/lens'
-require_relative 'attention/prism'
-require_relative 'attention/lighthouse'
-require_relative 'attention/blindspot'
-require_relative 'attention/kaleidoscope'
-require_relative 'attention/synesthesia'
-require_relative 'attention/arousal'
-require_relative 'attention/salience'
-require_relative 'attention/sensory_gating'
-require_relative 'attention/signal_detection'
-require_relative 'attention/subliminal'
-require_relative 'attention/latent_inhibition'
-require_relative 'attention/surprise'
-require_relative 'attention/relevance_theory'
-require_relative 'attention/priming'
-require_relative 'attention/feature_binding'
+require 'legion/extensions/agentic/attention/version'
+require 'legion/extensions/agentic/attention/settings'
+require 'legion/extensions/agentic/attention/focus'
+require 'legion/extensions/agentic/attention/economy'
+require 'legion/extensions/agentic/attention/regulation'
+require 'legion/extensions/agentic/attention/schema'
+require 'legion/extensions/agentic/attention/spotlight'
+require 'legion/extensions/agentic/attention/switching'
+require 'legion/extensions/agentic/attention/blink'
+require 'legion/extensions/agentic/attention/telescope'
+require 'legion/extensions/agentic/attention/lens'
+require 'legion/extensions/agentic/attention/prism'
+require 'legion/extensions/agentic/attention/lighthouse'
+require 'legion/extensions/agentic/attention/blindspot'
+require 'legion/extensions/agentic/attention/kaleidoscope'
+require 'legion/extensions/agentic/attention/synesthesia'
+require 'legion/extensions/agentic/attention/arousal'
+require 'legion/extensions/agentic/attention/salience'
+require 'legion/extensions/agentic/attention/sensory_gating'
+require 'legion/extensions/agentic/attention/signal_detection'
+require 'legion/extensions/agentic/attention/subliminal'
+require 'legion/extensions/agentic/attention/latent_inhibition'
+require 'legion/extensions/agentic/attention/surprise'
+require 'legion/extensions/agentic/attention/relevance_theory'
+require 'legion/extensions/agentic/attention/priming'
+require 'legion/extensions/agentic/attention/feature_binding'
 
 module Legion
   module Extensions
@@ -32,21 +33,12 @@ module Legion
       module Attention
         extend Legion::Extensions::Core if Legion::Extensions.const_defined? :Core, false
 
-        def self.remote_invocable?
-          false
-        end
-
-        def self.mcp_tools?
-          false
-        end
-
-        def self.mcp_tools_deferred?
-          false
-        end
-
-        def self.transport_required?
-          false
-        end
+        def self.transport_required? = false
+        def self.skills_required? = false
+        def self.remote_invocable? = false
+        def self.mcp_tools? = false
+        def self.mcp_tools_deferred? = false
+        def self.sticky_tools? = false
       end
     end
   end

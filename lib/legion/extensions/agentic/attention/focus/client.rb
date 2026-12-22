@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'legion/extensions/agentic/attention/focus/helpers/constants'
+require 'legion/extensions/agentic/attention/settings'
 require 'legion/extensions/agentic/attention/focus/helpers/focus'
 require 'legion/extensions/agentic/attention/focus/helpers/focus_manager'
 require 'legion/extensions/agentic/attention/focus/helpers/habituation'
@@ -12,11 +12,11 @@ module Legion
       module Attention
         module Focus
           class Client
-            include Runners::Attention
+            include Legion::Extensions::Agentic::Attention::Focus::Runners::Attention
 
             def initialize(**)
-              @focus_manager = Helpers::FocusManager.new
-              @habituation_model = Helpers::Habituation.new
+              @focus_manager = Legion::Extensions::Agentic::Attention::Focus::Helpers::FocusManager.new
+              @habituation_model = Legion::Extensions::Agentic::Attention::Focus::Helpers::Habituation.new
             end
 
             private

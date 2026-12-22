@@ -1,5 +1,11 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/settings'
+require 'legion/logging'
+require 'legion/extensions/agentic/attention/blink/helpers/constants'
+require 'legion/extensions/agentic/attention/blink/helpers/stimulus'
+require 'legion/extensions/agentic/attention/blink/helpers/blink_engine'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,9 +13,11 @@ module Legion
         module Blink
           module Runners
             module AttentionalBlink
-              include Legion::Extensions::Helpers::Lex if defined?(Legion::Extensions::Helpers::Lex)
+              extend self
 
-              def submit_stimulus(stimulus_type:, content:, salience: 0.5, **)
+              include Legion::Logging::Helper
+
+              def submit_stimulus(stimulus_type:, content:, salience: Legion::Extensions::Agentic::Attention.settings[:blink][:default_salience], **)
                 stimulus = engine.submit_stimulus(
                   stimulus_type: stimulus_type,
                   content:       content,
@@ -28,8 +36,7 @@ module Legion
               end
 
               def force_blink(duration: nil, **)
-                d = duration || Helpers::Constants::DEFAULT_BLINK_DURATION
-                result = engine.force_blink!(duration: d)
+                result = duration.nil? ? engine.force_blink! : engine.force_blink!(duration: duration)
                 { success: true }.merge(result)
               end
 
@@ -39,11 +46,11 @@ module Legion
               end
 
               def adjust_blink_duration(duration:, **)
-                engine.adjust_blink_duration(duration: duration)
-                { success: true, blink_duration: duration }
+                adjusted = engine.adjust_blink_duration(duration: duration)
+                { success: true, blink_duration: adjusted }
               end
 
-              def recent_stimuli_report(limit: 10, **)
+              def recent_stimuli_report(limit: Legion::Extensions::Agentic::Attention.settings[:blink][:recent_limit], **)
                 stimuli = engine.recent_stimuli(limit: limit)
                 { success: true, count: stimuli.size, stimuli: stimuli.map(&:to_h) }
               end
@@ -60,11 +67,11 @@ module Legion
               end
 
               def blink_report(**)
-                engine.blink_report
+                engine.blink_report.merge(success: true)
               end
 
               def attentional_blink_stats(**)
-                engine.to_h
+                engine.to_h.merge(success: true)
               end
 
               def decay_blink(**)
@@ -72,6 +79,16 @@ module Legion
                 level  = engine.recovery_level
                 log.debug("[attentional_blink] decay tick: active=#{active} recovery=#{level.round(3)}")
                 { success: true, blink_active: active, recovery_level: level }
+              end
+
+              private
+
+              # Serialize first access only. Each client and runner host owns its own state.
+              init_lock = Mutex.new
+              define_method(:engine) do |**|
+                @engine || init_lock.synchronize do
+                  @engine ||= Legion::Extensions::Agentic::Attention::Blink::Helpers::BlinkEngine.new
+                end
               end
             end
           end

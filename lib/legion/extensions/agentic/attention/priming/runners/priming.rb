@@ -1,5 +1,10 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
+require 'legion/extensions/agentic/attention/settings'
+require 'legion/extensions/agentic/attention/priming/helpers/concept_node'
+require 'legion/extensions/agentic/attention/priming/helpers/activation_network'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,15 +12,13 @@ module Legion
         module Priming
           module Runners
             module Priming
-              include Legion::Extensions::Helpers::Lex
+              extend self
 
-              def network
-                @network ||= Helpers::ActivationNetwork.new
-              end
+              include Legion::Logging::Helper
 
-              def prime_concept(name:, boost: nil, source: nil, spread: true, **)
-                boost ||= Helpers::Constants::PRIME_BOOST
-                network.add_concept(name: name) unless network.concepts.key?(name)
+              def prime_concept(name:, boost: nil, source: nil, spread: Legion::Extensions::Agentic::Attention.settings[:priming][:spread], **)
+                boost = Legion::Extensions::Agentic::Attention.settings[:priming][:prime_boost] if boost.nil?
+                network.add_concept(name: name)
                 concept = network.prime(name, boost: boost, source: source, spread: spread)
                 return { success: false, reason: :not_found } unless concept
 
@@ -23,14 +26,18 @@ module Legion
                 { success: true, concept: concept.to_h, active_primes: network.active_prime_count }
               end
 
-              def add_concept(name:, domain: :general, **)
+              def add_concept(name:, domain: Legion::Extensions::Agentic::Attention.settings[:priming][:default_domain].to_sym, **)
                 concept = network.add_concept(name: name, domain: domain)
+                return { success: false, reason: :capacity_full } unless concept
+
                 { success: true, concept: concept.to_h }
               end
 
               def link_concepts(name_a:, name_b:, strength: nil, **)
-                strength ||= Helpers::Constants::DEFAULT_ASSOCIATION_STRENGTH
-                network.link(name_a, name_b, strength: strength)
+                strength = Legion::Extensions::Agentic::Attention.settings[:priming][:default_association_strength] if strength.nil?
+                linked = network.link(name_a, name_b, strength: strength)
+                return { success: false, reason: :capacity_full } if linked == false
+
                 log.debug("[priming] linked #{name_a} <-> #{name_b} strength=#{strength}")
                 { success: true, name_a: name_a, name_b: name_b, strength: strength }
               end
@@ -49,7 +56,7 @@ module Legion
                   success:    true,
                   name:       name,
                   activation: activation.round(4),
-                  primed:     activation >= Helpers::Constants::PRIME_THRESHOLD,
+                  primed:     concept ? concept.primed? : false,
                   source:     concept&.prime_source
                 }
               end
@@ -63,7 +70,7 @@ module Legion
                 }
               end
 
-              def strongest_primes(count: 5, **)
+              def strongest_primes(count: Legion::Extensions::Agentic::Attention.settings[:priming][:strongest_limit], **)
                 top = network.strongest_primes(count)
                 {
                   success: true,
@@ -84,6 +91,12 @@ module Legion
 
               def priming_stats(**)
                 { success: true, stats: network.to_h }
+              end
+
+              private
+
+              def network(**)
+                @network ||= Legion::Extensions::Agentic::Attention::Priming::Helpers::ActivationNetwork.new
               end
             end
           end

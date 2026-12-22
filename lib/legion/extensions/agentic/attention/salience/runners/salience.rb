@@ -1,5 +1,10 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
+require 'legion/extensions/agentic/attention/salience/helpers/constants'
+require 'legion/extensions/agentic/attention/salience/helpers/signal_integrator'
+require 'legion/extensions/agentic/attention/salience/helpers/salience_map'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,17 +12,26 @@ module Legion
         module Salience
           module Runners
             module Salience
-              include Legion::Extensions::Helpers::Lex if Legion::Extensions.const_defined?(:Helpers, false) &&
-                                                          Legion::Extensions::Helpers.const_defined?(:Lex, false)
+              extend self
+
+              include Legion::Logging::Helper
 
               def compute_salience(tick_results: {}, **)
-                integrated = Helpers::SignalIntegrator.integrate(tick_results: tick_results)
-                salience_map.update(integrated)
+                integrated = Legion::Extensions::Agentic::Attention::Salience::Helpers::SignalIntegrator.integrate(tick_results: tick_results)
+                # A timer has no input of its own. Keep its neutral response
+                # separate from the receiver's last measured state, including injected maps.
+                unless Legion::Extensions::Agentic::Attention::Salience::Helpers::SignalIntegrator.observed?(integrated_signals: integrated)
+                  return { success: true, overall: 0.0, urgency: :background, dominant_source: nil,
+                           above_baseline: false, conflicts: [], sources: integrated, trend: :stable }
+                end
+
+                salience_map.update(integrated_signals: integrated)
 
                 log.debug("[salience] compute: overall=#{salience_map.overall_salience.round(3)} " \
                           "urgency=#{salience_map.urgency_level} dominant=#{salience_map.dominant_source}")
 
                 {
+                  success:         true,
                   overall:         salience_map.overall_salience,
                   urgency:         salience_map.urgency_level,
                   dominant_source: salience_map.dominant_source,
@@ -31,6 +45,7 @@ module Legion
               def salience_status(**)
                 log.debug("[salience] status: urgency=#{salience_map.urgency_level} trend=#{salience_map.salience_trend}")
                 {
+                  success:        true,
                   overall:        salience_map.overall_salience,
                   urgency:        salience_map.urgency_level,
                   dominant:       salience_map.dominant_source,
@@ -43,15 +58,16 @@ module Legion
               def salience_for(source:, **)
                 data = salience_map.current_map[source]
                 log.debug("[salience] salience_for: source=#{source} salience=#{data || 0.0}")
-                { source: source, salience: data || 0.0, urgency: salience_map.urgency_level }
+                { success: true, source: source, salience: data || 0.0, urgency: salience_map.urgency_level }
               end
 
-              def salience_history(limit: 10, **)
-                { entries: salience_map.history.last(limit) }
+              def salience_history(limit: Legion::Extensions::Agentic::Attention.settings[:salience][:history_limit], **)
+                { success: true, entries: salience_map.history.last(limit) }
               end
 
               def salience_stats(**)
                 {
+                  success:        true,
                   overall:        salience_map.overall_salience,
                   baseline:       salience_map.baseline,
                   urgency:        salience_map.urgency_level,
@@ -60,6 +76,16 @@ module Legion
                   conflict_count: salience_map.conflict_signals.size,
                   trend:          salience_map.salience_trend
                 }
+              end
+
+              private
+
+              # Serialize first access only. Each client and runner host owns its own state.
+              init_lock = Mutex.new
+              define_method(:salience_map) do |**|
+                @salience_map || init_lock.synchronize do
+                  @salience_map ||= Legion::Extensions::Agentic::Attention::Salience::Helpers::SalienceMap.new
+                end
               end
             end
           end

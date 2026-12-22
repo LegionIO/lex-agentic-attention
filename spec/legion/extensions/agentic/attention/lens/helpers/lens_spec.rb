@@ -17,8 +17,8 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Lens::Helpers::Lens do
       expect(magnifying.lens_type).to eq(:magnifying)
     end
 
-    it 'applies defaults from LENS_DEFAULTS for magnifying' do
-      defaults = Legion::Extensions::Agentic::Attention::Lens::Helpers::Constants::LENS_DEFAULTS[:magnifying]
+    it 'applies the default magnifying lens settings' do
+      defaults = Legion::Extensions::Agentic::Attention.default_settings[:lens][:types][:magnifying]
       expect(magnifying.magnification).to be_within(0.001).of(defaults[:magnification])
       expect(magnifying.aperture).to be_within(0.001).of(defaults[:aperture])
       expect(magnifying.distortion).to be_within(0.001).of(defaults[:distortion])

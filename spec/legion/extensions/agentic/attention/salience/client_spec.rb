@@ -12,6 +12,11 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Client do
       custom_map = Legion::Extensions::Agentic::Attention::Salience::Helpers::SalienceMap.new
       injected   = described_class.new(salience_map: custom_map)
       expect(injected.salience_map).to be(custom_map)
+      expect(injected.compute_salience(tick_results: { emotion: { arousal: 0.5 } })).to include(success: true, overall: 0.3)
+      expect(custom_map.history.size).to eq(1)
+      expect(custom_map).not_to receive(:update)
+      injected.compute_salience
+      expect(custom_map.overall_salience).to eq(0.3)
     end
   end
 
@@ -38,7 +43,8 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Salience::Client do
   end
 
   describe 'stateful behavior' do
-    it 'accumulates history across multiple calls' do
+    it 'accumulates history across multiple measured calls' do
+      client.compute_salience(tick_results: { mood: { stability: 1.0 } })
       client.compute_salience(tick_results: {})
       client.compute_salience(tick_results: { emotion: { arousal: 0.5 } })
       expect(client.salience_map.history.size).to eq(2)

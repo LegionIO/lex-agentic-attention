@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/settings'
+require 'legion/extensions/agentic/attention/salience/helpers/constants'
+
 module Legion
   module Extensions
     module Agentic
@@ -9,17 +12,29 @@ module Legion
             module SignalIntegrator
               module_function
 
-              def integrate(tick_results: {})
-                Constants::SALIENCE_SOURCES.each_with_object({}) do |source, result|
-                  data   = tick_results.fetch(source, {}) || {}
-                  raw    = extract_raw(source, data)
-                  weight = Constants::SOURCE_WEIGHTS.fetch(source, 0.0)
+              def integrate(tick_results: {}, **)
+                weights = Legion::Extensions::Agentic::Attention.settings[:salience][:source_weights]
+                Legion::Extensions::Agentic::Attention::Salience::Helpers::Constants::SALIENCE_SOURCES.each_with_object({}) do |source, result|
+                  data = tick_results[source] if tick_results.is_a?(Hash)
+                  reading = extract_raw(source, data) if data.is_a?(Hash)
+                  raw = reading || 0.0
+                  weight = weights[source]
 
                   result[source] = {
                     raw_salience: raw,
                     weighted:     (raw * weight).round(6),
-                    signal_data:  data
+                    signal_data:  reading.nil? ? {} : data
                   }
+                end
+              end
+
+              # Empty source data marks a placeholder. A genuine measurement
+              # can have zero salience or a configured weight of zero.
+              def observed?(integrated_signals:, **)
+                integrated_signals.any? do |_, row|
+                  next false unless row.key?(:weighted)
+
+                  !row[:weighted].zero? || !row.key?(:signal_data) || row[:signal_data]&.any?
                 end
               end
 
@@ -38,52 +53,53 @@ module Legion
               end
 
               def extract_emotion(data)
-                arousal      = (data[:arousal] || 0.0).to_f
-                gut_strength = (data[:gut_strength] || 0.0).to_f
-                clamp([arousal, gut_strength].max)
+                values = data.values_at(:arousal, :gut_strength).filter_map { |value| measurement(value: value) }
+                clamp(values.max) if values.any?
               end
 
               def extract_mood(data)
-                stability = (data[:stability] || 1.0).to_f
-                clamp(1.0 - stability)
+                stability = measurement(value: data[:stability])
+                clamp(1.0 - stability) if stability
               end
 
               def extract_attention(data)
-                spotlight_count = (data[:spotlight_count] || 0).to_f
-                total           = [(data[:total] || 0).to_f, 1.0].max
-                clamp(spotlight_count / total)
+                spotlight_count = measurement(value: data[:spotlight_count])
+                return unless spotlight_count
+
+                total = measurement(value: data[:total])
+                clamp(spotlight_count / [total.to_f, 1.0].max)
               end
 
               def extract_curiosity(data)
-                top_salience = (data[:top_salience] || 0.0).to_f
-                clamp(top_salience)
+                top_salience = measurement(value: data[:top_salience])
+                clamp(top_salience) if top_salience
               end
 
               def extract_homeostasis(data)
-                worst_deviation = (data[:worst_deviation] || 0.0).to_f
-                clamp(worst_deviation)
+                worst_deviation = measurement(value: data[:worst_deviation])
+                clamp(worst_deviation) if worst_deviation
               end
 
               def extract_trust(data)
-                violation_count = (data[:violation_count] || 0).to_f
-                clamp(violation_count * 0.3)
+                violation_count = measurement(value: data[:violation_count])
+                clamp(violation_count * Legion::Extensions::Agentic::Attention.settings[:salience][:violation_weight]) if violation_count
               end
 
-              EMPATHY_CLIMATE_SCORES = {
-                adversarial: 1.0,
-                tense:       0.5,
-                neutral:     0.1,
-                harmonious:  0.0
-              }.freeze
-
               def extract_empathy(data)
-                EMPATHY_CLIMATE_SCORES.fetch(data[:climate], 0.0)
+                scores = Legion::Extensions::Agentic::Attention.settings[:salience][:empathy_climate_scores]
+                scores[data[:climate]]
               end
 
               def extract_volition(data)
-                intention_salience = (data[:intention_salience] || 0.0).to_f
-                clamp(intention_salience)
+                intention_salience = measurement(value: data[:intention_salience])
+                clamp(intention_salience) if intention_salience
               end
+
+              def measurement(value:, **)
+                number = Float(value, exception: false)
+                number if number&.finite?
+              end
+              private_class_method :measurement
 
               def clamp(value, min = 0.0, max = 1.0)
                 value.clamp(min, max)

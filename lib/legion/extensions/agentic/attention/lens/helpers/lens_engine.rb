@@ -1,5 +1,12 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/settings'
+require 'securerandom'
+require 'legion/logging'
+require 'legion/extensions/agentic/attention/lens/helpers/constants'
+require 'legion/extensions/agentic/attention/lens/helpers/lens'
+require 'legion/extensions/agentic/attention/lens/helpers/lens_stack'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,17 +14,18 @@ module Legion
         module Lens
           module Helpers
             class LensEngine
-              include Constants
+              include Legion::Logging::Helper
 
               attr_reader :lenses, :stacks
 
-              def initialize
+              def initialize(**)
                 @lenses = {}
                 @stacks = {}
               end
 
-              def create_lens(lens_type:, magnification: nil, clarity: 1.0, distortion: nil, aperture: nil, **)
-                lens = Lens.new(
+              def create_lens(lens_type:, magnification: nil, clarity: Legion::Extensions::Agentic::Attention.settings[:lens][:default_clarity],
+                              distortion: nil, aperture: nil, **)
+                lens = Legion::Extensions::Agentic::Attention::Lens::Helpers::Lens.new(
                   lens_type:     lens_type,
                   magnification: magnification,
                   clarity:       clarity,
@@ -30,7 +38,7 @@ module Legion
 
               def stack_lenses(lens_ids:, stack_id: nil, **)
                 stack_id ||= SecureRandom.uuid
-                stack = LensStack.new
+                stack = Legion::Extensions::Agentic::Attention::Lens::Helpers::LensStack.new
 
                 lens_ids.each do |lid|
                   lens = @lenses[lid]
@@ -48,35 +56,34 @@ module Legion
                 raise ArgumentError, "stack not found: #{stack_id}" unless stack
 
                 result = stack.view_through(content)
-                # rubocop:disable-next Legion/HelperMigration/DirectLogging
-                Legion::Logging.debug("[cognitive_lens] view_through stack=#{stack_id} " \
-                                      "perceived=#{result[:perceived].round(4)} " \
-                                      "magnification=#{result[:combined_magnification].round(2)} " \
-                                      "distortion=#{result[:combined_distortion].round(2)} " \
-                                      "clarity=#{result[:stack_clarity].round(2)}")
+                log.debug("[cognitive_lens] view_through stack=#{stack_id} " \
+                          "perceived=#{result[:perceived].round(4)} " \
+                          "magnification=#{result[:combined_magnification].round(2)} " \
+                          "distortion=#{result[:combined_distortion].round(2)} " \
+                          "clarity=#{result[:stack_clarity].round(2)}")
                 result
               end
 
-              def degrade_all!(rate: Constants::SMUDGE_RATE_DEFAULT)
+              def degrade_all!(rate: Legion::Extensions::Agentic::Attention.settings[:lens][:smudge_rate], **)
                 @lenses.each_value { |l| l.smudge!(rate) }
                 { degraded: @lenses.size, rate: rate }
               end
 
-              def clearest_lenses(limit: 3)
+              def clearest_lenses(limit: Legion::Extensions::Agentic::Attention.settings[:lens][:report_limit], **)
                 @lenses.values
                        .sort_by { |l| -l.clarity }
                        .first(limit)
                        .map(&:to_h)
               end
 
-              def most_distorted(limit: 3)
+              def most_distorted(limit: Legion::Extensions::Agentic::Attention.settings[:lens][:report_limit], **)
                 @lenses.values
                        .sort_by { |l| -l.distortion }
                        .first(limit)
                        .map(&:to_h)
               end
 
-              def lens_report
+              def lens_report(**)
                 return { lens_count: 0, stack_count: 0, lenses: [], stacks: [] } if @lenses.empty?
 
                 avg_clarity    = (@lenses.values.sum(&:clarity) / @lenses.size).round(10)

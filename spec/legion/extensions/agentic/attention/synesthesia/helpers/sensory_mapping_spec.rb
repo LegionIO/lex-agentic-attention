@@ -59,7 +59,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Sen
       expect { mapping.activate! }.to change(mapping, :activation_count).by(1)
     end
 
-    it 'boosts strength by STRENGTH_BOOST' do
+    it 'boosts strength by the configured boost' do
       before = mapping.strength
       mapping.activate!
       expect(mapping.strength).to be_within(0.001).of((before + 0.1).clamp(0.0, 1.0))
@@ -79,7 +79,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Sen
   end
 
   describe '#decay!' do
-    it 'reduces strength by STRENGTH_DECAY' do
+    it 'reduces strength by the decay rate' do
       before = mapping.strength
       mapping.decay!
       expect(mapping.strength).to be_within(0.001).of((before - 0.02).clamp(0.0, 1.0))
@@ -94,11 +94,11 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Sen
   end
 
   describe '#active?' do
-    it 'returns true when strength >= TRIGGER_THRESHOLD' do
+    it 'returns true when strength >= the trigger threshold' do
       expect(mapping.active?).to be true
     end
 
-    it 'returns false when strength < TRIGGER_THRESHOLD' do
+    it 'returns false when strength < the trigger threshold' do
       weak = described_class.new(source_modality: :visual, target_modality: :auditory,
                                  trigger_pattern: {}, response_pattern: {}, strength: 0.1)
       expect(weak.active?).to be false

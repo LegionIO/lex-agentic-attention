@@ -4,7 +4,7 @@ module Legion
   module Extensions
     module Agentic
       module Attention
-        VERSION = '0.1.8'
+        VERSION = '0.1.11'
       end
     end
   end

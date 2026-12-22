@@ -52,7 +52,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Syn
       end
     end
 
-    it 'prunes when exceeding MAX_MAPPINGS' do
+    it 'prunes when exceeding the mapping limit' do
       201.times { register }
       expect(engine.mappings.size).to eq(200)
     end
@@ -105,7 +105,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Syn
       expect(engine.events.size).to eq(1)
     end
 
-    it 'caps events at MAX_EVENTS' do
+    it 'caps events at the event limit' do
       register(source: :auditory, target: :visual, strength: 1.0)
       501.times { engine.trigger(source_modality: :auditory, input: {}) }
       expect(engine.events.size).to eq(500)

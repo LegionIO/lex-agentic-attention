@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe Legion::Extensions::Agentic::Attention::Priming::Helpers::ConceptNode do
   subject(:node) { described_class.new(name: :dog, domain: :animals) }
 
-  let(:constants) { Legion::Extensions::Agentic::Attention::Priming::Helpers::Constants }
+  let(:defaults) { Legion::Extensions::Agentic::Attention.default_settings[:priming] }
 
   describe '#initialize' do
     it 'stores name and domain' do
@@ -50,7 +50,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Priming::Helpers::Concept
 
     it 'uses default strength' do
       node.associate(:cat)
-      expect(node.association_strength(:cat)).to eq(constants::DEFAULT_ASSOCIATION_STRENGTH)
+      expect(node.association_strength(:cat)).to eq(defaults[:default_association_strength])
     end
 
     it 'accepts custom strength' do
@@ -60,12 +60,12 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Priming::Helpers::Concept
 
     it 'clamps strength within bounds' do
       node.associate(:cat, strength: 5.0)
-      expect(node.association_strength(:cat)).to eq(constants::ASSOCIATION_CEILING)
+      expect(node.association_strength(:cat)).to eq(defaults[:association_ceiling])
     end
 
     it 'trims excess associations' do
-      (constants::MAX_ASSOCIATIONS + 5).times { |i| node.associate(:"concept_#{i}") }
-      expect(node.associations.size).to be <= constants::MAX_ASSOCIATIONS
+      (defaults[:max_associations] + 5).times { |i| node.associate(:"concept_#{i}") }
+      expect(node.associations.size).to be <= defaults[:max_associations]
     end
   end
 
@@ -78,9 +78,9 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Priming::Helpers::Concept
     end
 
     it 'caps at ceiling' do
-      node.associate(:cat, strength: constants::ASSOCIATION_CEILING)
+      node.associate(:cat, strength: defaults[:association_ceiling])
       node.strengthen_association(:cat)
-      expect(node.association_strength(:cat)).to eq(constants::ASSOCIATION_CEILING)
+      expect(node.association_strength(:cat)).to eq(defaults[:association_ceiling])
     end
 
     it 'does nothing for unknown associations' do
@@ -98,9 +98,9 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Priming::Helpers::Concept
     end
 
     it 'floors at minimum' do
-      node.associate(:cat, strength: constants::ASSOCIATION_FLOOR)
+      node.associate(:cat, strength: defaults[:association_floor])
       node.decay_associations
-      expect(node.association_strength(:cat)).to eq(constants::ASSOCIATION_FLOOR)
+      expect(node.association_strength(:cat)).to eq(defaults[:association_floor])
     end
   end
 
@@ -128,7 +128,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Priming::Helpers::Concept
   describe '#prime' do
     it 'increases activation' do
       node.prime
-      expect(node.activation).to eq(constants::PRIME_BOOST)
+      expect(node.activation).to eq(defaults[:prime_boost])
     end
 
     it 'accepts custom boost' do

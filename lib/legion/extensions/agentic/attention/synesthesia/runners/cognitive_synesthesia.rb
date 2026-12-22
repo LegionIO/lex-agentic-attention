@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
+require 'legion/extensions/agentic/attention/settings'
+require 'legion/extensions/agentic/attention/synesthesia/helpers/synesthesia_engine'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,11 +11,12 @@ module Legion
         module Synesthesia
           module Runners
             module CognitiveSynesthesia
-              include Legion::Extensions::Helpers::Lex if Legion::Extensions.const_defined?(:Helpers, false) &&
-                                                          Legion::Extensions::Helpers.const_defined?(:Lex, false)
+              extend self
+
+              include Legion::Logging::Helper
 
               def register_mapping(source_modality:, target_modality:, trigger_pattern:,
-                                   response_pattern:, strength: Helpers::Constants::DEFAULT_STRENGTH,
+                                   response_pattern:, strength: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:default_strength],
                                    engine: nil, **)
                 target = engine || synesthesia_engine
                 log.debug("[cognitive_synesthesia] runner register_mapping #{source_modality}->#{target_modality}")
@@ -39,19 +44,20 @@ module Legion
               def cross_modal_richness(engine: nil, **)
                 target = engine || synesthesia_engine
                 richness = target.cross_modal_richness
-                label    = Helpers::Constants.label_for(Helpers::Constants::RICHNESS_LABELS, richness)
+                labels = Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants::RICHNESS_LABELS
+                label = Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::Constants.label_for(labels, richness)
                 log.debug("[cognitive_synesthesia] runner cross_modal_richness=#{richness.round(4)} label=#{label}")
                 { success: true, richness: richness, richness_label: label }
               end
 
-              def dominant_modality_pairs(limit: 5, engine: nil, **)
+              def dominant_modality_pairs(limit: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:dominant_pairs_limit], engine: nil, **)
                 target = engine || synesthesia_engine
                 pairs  = target.dominant_modality_pairs(limit: limit)
                 log.debug("[cognitive_synesthesia] runner dominant_modality_pairs limit=#{limit}")
                 { success: true, pairs: pairs, count: pairs.size }
               end
 
-              def event_history(limit: 20, engine: nil, **)
+              def event_history(limit: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:event_history_limit], engine: nil, **)
                 target = engine || synesthesia_engine
                 log.debug("[cognitive_synesthesia] runner event_history limit=#{limit}")
                 target.event_history(limit: limit)
@@ -72,7 +78,7 @@ module Legion
               private
 
               def synesthesia_engine
-                @synesthesia_engine ||= Helpers::SynesthesiaEngine.new
+                @synesthesia_engine ||= Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::SynesthesiaEngine.new
               end
             end
           end

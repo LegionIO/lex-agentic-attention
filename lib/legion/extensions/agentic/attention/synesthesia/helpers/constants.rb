@@ -7,13 +7,6 @@ module Legion
         module Synesthesia
           module Helpers
             module Constants
-              MAX_MAPPINGS     = 200
-              MAX_EVENTS       = 500
-              DEFAULT_STRENGTH = 0.5
-              STRENGTH_BOOST   = 0.1
-              STRENGTH_DECAY   = 0.02
-              TRIGGER_THRESHOLD = 0.3
-
               MODALITIES = %i[visual auditory tactile emotional semantic temporal spatial abstract].freeze
 
               STRENGTH_LABELS = {

@@ -26,6 +26,85 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Runners::Attention
       expect(result[:filtered].size).to be >= 1
     end
 
+    it 'retains every direct turn as the source habituates without inflating scores' do
+      retained = Array.new(36) do |index|
+        signal = { source_type: :human_direct, value: "request #{index}", exchange_id: "turn-#{index}",
+                   salience: [0.9, 0.8, 0.0][index % 3] }
+        client.filter_signals(signals: [signal])[:filtered].first
+      end
+
+      expect(retained).to all(include(attention_tier: :peripheral))
+      expect(retained.map { |signal| signal[:exchange_id] }).to eq(Array.new(36) { |index| "turn-#{index}" })
+      expect(retained.last[:attention_score]).to be < 0.2
+    end
+
+    it 'keeps a direct turn in a habituated domain while attenuating ambient signals' do
+      ambient = { source_type: :ambient, domain: :build, salience: 0.9, value: 'heartbeat' }
+      expect(client.filter_signals(signals: [ambient])[:filtered].size).to eq(1)
+      30.times { client.filter_signals(signals: [ambient]) }
+
+      direct = { source_type: :human_direct, domain: :build, value: 'status?' }
+      result = client.filter_signals(signals: [ambient, direct])
+      expect(result).to include(background: 1, peripheral: 1, spotlight: 0)
+      expect(result[:filtered]).to contain_exactly(include(direct))
+    end
+
+    it 'deduplicates retransmitted exchanges before scoring and preserves distinct owners, conversations and turns' do
+      request = { source_type: :human_direct, principal_id: 'owner', conversation_id: 'chat', exchange_id: 'first',
+                  frame_id: 'original', value: 'continue', salience: 0.9 }
+      signals = [
+        request, request.merge(frame_id: 'retry'), request.merge(frame_id: 'other', principal_id: 'other'),
+        request.merge(frame_id: 'thread', conversation_id: 'second'), request.merge(frame_id: 'next', exchange_id: 'next')
+      ]
+      retained = client.filter_signals(signals: signals)[:filtered]
+
+      expect(retained.map { |signal| signal[:frame_id] }).to contain_exactly('original', 'other', 'thread', 'next')
+      expect(client.habituation_stats[:domains][:human_direct]).to eq(0.55)
+    end
+
+    it 'distinguishes fallback frames and channels when the exchange ID is absent' do
+      request = { source_type: :human_direct, value: 'continue', channel_id: :cli, exchange_id: '' }
+      signals = [request, request.dup, request.merge(channel_id: :slack), request.merge(frame_id: 'a'),
+                 request.merge(frame_id: 'b'), request.merge(identity: 'another-owner')]
+
+      expect(client.filter_signals(signals: signals)[:filtered].size).to eq(5)
+    end
+
+    it 'keeps the spotlight bounded and orders retained signals by score within each tier' do
+      signals = Array.new(10) do |index|
+        { source_type: :human_direct, value: "turn #{index}", domain: :"topic_#{index}", salience: 1.0, novelty: 1.0 }
+      end
+      wonders = signals.map { |signal| { domain: signal[:domain], salience: 1.0 } }
+      signals.unshift({ source_type: :human_direct, value: 'low salience', salience: 0.0 })
+      result = client.filter_signals(signals: signals, active_wonders: wonders)
+
+      expect(result).to include(spotlight: 7, peripheral: 4)
+      expect(result[:filtered].map { |signal| signal[:attention_tier] }.tally).to eq(spotlight: 7, peripheral: 4)
+      expect(result[:filtered].last[:value]).to eq('low salience')
+    end
+
+    it 'drops low-salience signals' do
+      signals = [{ salience: 0.01, domain: :heartbeat, novelty: 0.0 }]
+      result = client.filter_signals(signals: signals)
+      expect(result[:dropped]).to be >= 0
+      expect(result[:filtered].size).to be <= 1
+    end
+
+    it 'boosts signals matching active wonders' do
+      signals = [{ salience: 0.3, domain: :terraform, novelty: 0.3 }]
+      wonders = [{ domain: :terraform, salience: 0.9 }]
+
+      without = client.filter_signals(signals: signals)
+      # New client to avoid habituation carryover
+      fresh = Legion::Extensions::Agentic::Attention::Focus::Client.new
+      with_wonders = fresh.filter_signals(signals: signals, active_wonders: wonders)
+
+      # With wonder boost, the signal should score higher
+      with_total = with_wonders[:spotlight] + with_wonders[:peripheral]
+      without_total = without[:spotlight] + without[:peripheral]
+      expect(with_total).to be >= without_total
+    end
+
     it 'deduplicates identical signals' do
       signals = [
         { salience: 0.8, domain: :terraform, source_type: :event, value: 'deploy' },
@@ -70,10 +149,36 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Runners::Attention
         .to eq(%w[spotlight-high spotlight-low peripheral-high peripheral-low])
     end
 
+    it 'preserves input order for tied scores across spotlight and peripheral overflow' do
+      signals = Array.new(24) { |index| { source_type: :human_direct, domain: :"event_#{index}", salience: 1.0, novelty: 1.0, value: index } }
+      wonders = signals.map { |signal| { domain: signal[:domain], salience: 1.0 } }
+
+      result = client.filter_signals(signals: signals, active_wonders: wonders)
+
+      expect(result).to include(success: true, spotlight: 7, peripheral: 17)
+      expect(result[:filtered].map { |signal| signal[:value] }).to eq((0...24).to_a)
+    end
+
     it 'enforces attentional capacity' do
       signals = Array.new(10) { |i| { salience: 0.9, domain: :"domain_#{i}", novelty: 0.9 } }
       result = client.filter_signals(signals: signals)
-      expect(result[:spotlight]).to be <= Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::ATTENTIONAL_CAPACITY
+      expect(result[:spotlight]).to be <= Legion::Extensions::Agentic::Attention.default_settings[:focus][:capacity]
+    end
+
+    it 'habituates repeated domain signals' do
+      first_client = Legion::Extensions::Agentic::Attention::Focus::Client.new
+      signals = [{ salience: 0.6, domain: :terraform, novelty: 0.3 }]
+
+      first_result = first_client.filter_signals(signals: signals)
+      # Record same domain multiple times to build habituation
+      10.times { first_client.filter_signals(signals: signals) }
+      later_result = first_client.filter_signals(signals: signals)
+
+      first_scores = first_result[:filtered].map { |s| s[:attention_score] || 0 }
+      later_scores = later_result[:filtered].map { |s| s[:attention_score] || 0 }
+
+      # Later scores should be lower due to habituation (if signal still passes)
+      expect(later_scores.max).to be <= first_scores.max if first_scores.any? && later_scores.any?
     end
   end
 
@@ -82,7 +187,7 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Runners::Attention
       status = client.attention_status
       expect(status[:manual_focus]).to eq({})
       expect(status[:habituated_domains]).to eq([])
-      expect(status[:capacity]).to eq(Legion::Extensions::Agentic::Attention::Focus::Helpers::Constants::ATTENTIONAL_CAPACITY)
+      expect(status[:capacity]).to eq(Legion::Extensions::Agentic::Attention.default_settings[:focus][:capacity])
       expect(status[:focus_count]).to eq(0)
     end
   end

@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.1.11] - 2026-12-21
+### Fixed
+- Keep empty Salience ticks at background urgency without changing the measured map, baseline, history or novelty. Ignore missing and unrelated inputs. Explicit zero readings still count as observations.
+
+## [0.1.10] - 2026-12-18
+### Changed
+- Configure Blink, Lens, Priming, Salience and Synesthesia in `extensions.agentic.attention`. Their runners and helpers read the current scoring, decay, activation and retention settings. Blink and Salience timers read their cadence at startup.
+- Register the extension defaults once for hosted and standalone callers. Focus and reference ranking use the active settings, including request overlays and reloads.
+- Use `domain:` for FocusManager and Habituation helpers and `integrated_signals:` for salience map updates. Focus, Salience and Blink runner responses include `success:`.
+- Read focus capacity, scoring weights, tier thresholds, novelty and habituation from `extensions.agentic.attention.focus` once per input batch. Configure the share of ranked slots reserved for recent context with `references.recent_share`.
+- Move reference selection to `Legion::Extensions::Agentic::Attention::Helpers::References`. The helper accepts the same keywords and returns cues or opaque IDs without retaining conversation state.
+- Configure reference budgets, stop words and field weights under `extensions.agentic.attention.references`. A repeated term counts once at its strongest field weight. Require `legion-settings` 1.4.5 for nested defaults.
+- Focus scoring, tagging and goal relevance now accept `signal:`, deduplication accepts `signals:`, and tier selection accepts `score:` with an optional `source_type:`. These helpers tolerate extra context.
+
+### Fixed
+- Honor zero retention and smaller limits on updates. Blink miss rates now use the retained stimuli, and Priming and Synesthesia report when capacity prevents a new association or mapping.
+- Load Attention and Priming without a running host. Keep the Priming network on the client and expose only operations on the runner.
+- Keep equal scores in input order and apply novelty only to active salience sources. An empty timer tick reports background urgency with no dominant source.
+- Let the Blink and Salience timers use the same receiver-local state as their runners. Preserve independent clients and injected salience maps.
+- Load the native logging helper when a standalone focus client filters direct requests.
+
+### Added
+- Validate a supplied reference settings hash with `Legion::Extensions::Agentic::Attention::Helpers::References.validate!(references:)` before combining limits across extensions.
+- Rank already authorized references locally with Unicode cues, topic rarity and distinct evidence. Cross-thread references require a matching cue. Only the immediately preceding same-thread episode can supply up to two unmatched IDs for disambiguation.
+
+## [0.1.9] - 2026-12-18
+### Fixed
+- Retain direct human requests at least in the peripheral tier while preserving their measured scores, ambient habituation and spotlight capacity.
+- Deduplicate a repeated exchange within one batch by owner and conversation. Keep separate turns, frames and channels distinct and rank retained signals by score within each tier.
+
 ## [0.1.8] - 2026-10-29
 ### Fixed
 - Preserve principal, channel, and frame identity when deduplicating attention signals.

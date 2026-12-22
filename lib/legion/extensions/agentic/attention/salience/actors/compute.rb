@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'legion/extensions/agentic/attention/settings'
 require 'legion/extensions/actors/every'
 
 module Legion
@@ -18,11 +19,14 @@ module Legion
               end
 
               def time
-                12
+                seconds = Legion::Extensions::Agentic::Attention.settings[:salience][:interval_seconds]
+                return seconds if seconds.is_a?(Numeric) && seconds.real? && seconds.finite? && seconds.positive?
+
+                raise ArgumentError, 'salience.interval_seconds must be positive'
               end
 
               def run_now?
-                false
+                Legion::Extensions::Agentic::Attention.settings[:salience][:run_now]
               end
 
               def use_runner?

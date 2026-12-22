@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+require 'securerandom'
+require 'legion/extensions/agentic/attention/settings'
+require 'legion/extensions/agentic/attention/lens/helpers/constants'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,15 +11,15 @@ module Legion
         module Lens
           module Helpers
             class Lens
-              include Constants
-
               attr_reader :id, :lens_type, :magnification, :clarity, :distortion, :aperture,
                           :focus_target, :created_at
 
-              def initialize(lens_type:, magnification: nil, clarity: 1.0, distortion: nil, aperture: nil)
-                raise ArgumentError, "unknown lens_type: #{lens_type}" unless Constants::LENS_TYPES.include?(lens_type)
+              def initialize(lens_type:, magnification: nil, clarity: Legion::Extensions::Agentic::Attention.settings[:lens][:default_clarity],
+                             distortion: nil, aperture: nil, **)
+                types = Legion::Extensions::Agentic::Attention::Lens::Helpers::Constants::LENS_TYPES
+                raise ArgumentError, "unknown lens_type: #{lens_type}" unless types.include?(lens_type)
 
-                defaults = Constants::LENS_DEFAULTS.fetch(lens_type)
+                defaults = Legion::Extensions::Agentic::Attention.settings[:lens][:types][lens_type]
 
                 @id            = SecureRandom.uuid
                 @lens_type     = lens_type
@@ -37,30 +41,32 @@ module Legion
                 self
               end
 
-              def smudge!(rate = Constants::SMUDGE_RATE_DEFAULT)
+              def smudge!(rate = Legion::Extensions::Agentic::Attention.settings[:lens][:smudge_rate], **)
                 @clarity = (@clarity - rate.clamp(0.0, 1.0)).clamp(0.0, 1.0).round(10)
                 self
               end
 
-              def clean!(boost = Constants::CLEAN_BOOST_DEFAULT)
+              def clean!(boost = Legion::Extensions::Agentic::Attention.settings[:lens][:clean_boost], **)
                 @clarity = (@clarity + boost.clamp(0.0, 1.0)).clamp(0.0, 1.0).round(10)
                 self
               end
 
               def sharp?
-                @clarity >= Constants::CLARITY_SHARP_THRESHOLD
+                @clarity >= Legion::Extensions::Agentic::Attention.settings[:lens][:sharp_threshold]
               end
 
               def blurry?
-                @clarity <= Constants::CLARITY_BLURRY_THRESHOLD
+                @clarity <= Legion::Extensions::Agentic::Attention.settings[:lens][:blurry_threshold]
               end
 
               def clarity_label
-                Constants::CLARITY_LABELS.find { |range, _| range.cover?(@clarity) }&.last || :crystal
+                labels = Legion::Extensions::Agentic::Attention::Lens::Helpers::Constants::CLARITY_LABELS
+                labels.find { |range, _| range.cover?(@clarity) }&.last || :crystal
               end
 
               def magnification_label
-                Constants::MAGNIFICATION_LABELS.find { |range, _| range.cover?(@magnification) }&.last || :extreme
+                labels = Legion::Extensions::Agentic::Attention::Lens::Helpers::Constants::MAGNIFICATION_LABELS
+                labels.find { |range, _| range.cover?(@magnification) }&.last || :extreme
               end
 
               def focused?
@@ -71,7 +77,8 @@ module Legion
                 # Larger aperture = shallower depth of field; higher magnification = shallower
                 base = 1.0 - @aperture
                 mag_factor = 1.0 / [magnification, 0.1].max
-                ((base * 0.6) + (mag_factor * 0.4)).clamp(0.0, 1.0).round(10)
+                weight = Legion::Extensions::Agentic::Attention.settings[:lens][:depth_aperture_weight]
+                ((base * weight) + (mag_factor * (1.0 - weight))).clamp(0.0, 1.0).round(10)
               end
 
               def to_h
