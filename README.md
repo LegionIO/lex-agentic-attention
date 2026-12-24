@@ -5,7 +5,7 @@ Domain consolidation gem for attention, perception, and signal processing. Bundl
 ## Overview
 
 **Gem**: `lex-agentic-attention`
-**Version**: 0.1.13
+**Version**: 0.1.14
 **Namespace**: `Legion::Extensions::Agentic::Attention`
 
 ## Sub-Modules
@@ -231,8 +231,10 @@ and no dominant source. It leaves the last measured status, baseline, trend and
 history intact. Explicit zero readings count, including a stable mood or zero
 violations. Only a positive weighted score consumes a source's first novelty boost.
 
-Blink and Salience read `interval_seconds` and `run_now` when their timers start.
-Both require a positive interval and default to `run_now: false`. Restart the
+Under `extensions.agentic.attention`, set `interval_seconds` independently for
+`arousal`, `blink`, `feature_binding`, `regulation`, `salience`, `schema` and
+`signal_detection`. Each timer requires a positive finite number of seconds.
+Blink and Salience also read `run_now`, which defaults to false. Restart the
 timer to apply a cadence change. See [settings.rb](lib/legion/extensions/agentic/attention/settings.rb)
 for every key and default.
 

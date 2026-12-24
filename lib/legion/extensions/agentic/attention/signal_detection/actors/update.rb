@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'legion/extensions/actors/every'
+require 'legion/extensions/agentic/attention/settings'
 
 module Legion
   module Extensions
@@ -17,8 +18,11 @@ module Legion
                 'update_signal_detection'
               end
 
-              def time
-                60
+              def time(**)
+                seconds = Legion::Extensions::Agentic::Attention.settings[:signal_detection][:interval_seconds]
+                return seconds if seconds.is_a?(Numeric) && seconds.real? && seconds.finite? && seconds.positive?
+
+                raise ArgumentError, 'signal_detection.interval_seconds must be a positive finite number of seconds'
               end
 
               def run_now?

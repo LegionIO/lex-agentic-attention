@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.14] - 2026-12-24
+
+### Fixed
+- Read Arousal, Feature Binding, Regulation, Schema and Signal Detection intervals from Legion Settings. Keep the original cadences and reject invalid intervals before scheduling.
+
 ## [0.1.13] - 2026-12-22
 ### Changed
 - Report attention decisions, observed salience, reference selection, rejection reasons and active maintenance through the native logger. Debug fields are computed lazily. Empty timers stay quiet.
