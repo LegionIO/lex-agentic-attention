@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.15] - 2026-12-26
+
+### Fixed
+- Return `success: false` when a relevance input is rejected so the dispatch fails the task instead of completing without storing the input.
+- Read each configured timer interval through the actor's injected settings scope instead of the root Attention module.
+
 ## [0.1.14] - 2026-12-24
 
 ### Fixed
