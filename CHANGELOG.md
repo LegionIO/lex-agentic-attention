@@ -4,6 +4,8 @@
 
 ### Fixed
 - Read Arousal, Feature Binding, Regulation, Schema and Signal Detection intervals from Legion Settings. Keep the original cadences and reject invalid intervals before scheduling.
+- Return `success: false` when a relevance input is rejected so the dispatch fails the task instead of completing without storing the input.
+- Read each configured timer interval through the actor's injected settings scope instead of the root Attention module.
 
 ## [0.1.13] - 2026-12-22
 ### Changed

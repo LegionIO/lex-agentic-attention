@@ -9,6 +9,18 @@ RSpec.describe Legion::Extensions::Agentic::Attention::RelevanceTheory::Runners:
       expect(result[:success]).to be true
       expect(result[:input][:content]).to eq('test')
     end
+
+    it 'rejects an unsupported input type without storing an input' do
+      result = client.submit_relevance_input(content: 'test', input_type: :unsupported, context: :work)
+      expect(result).to eq(success: false, reason: :invalid_input_or_effect_type)
+      expect(client.relevance_theory_stats[:total_inputs]).to eq(0)
+    end
+
+    it 'rejects an unsupported effect type without storing an input' do
+      result = client.submit_relevance_input(content: 'test', input_type: :assertion, context: :work, effect_type: :not_an_effect)
+      expect(result).to eq(success: false, reason: :invalid_input_or_effect_type)
+      expect(client.relevance_theory_stats[:total_inputs]).to eq(0)
+    end
   end
 
   describe '#assess_input_relevance' do

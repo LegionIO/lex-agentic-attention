@@ -26,10 +26,11 @@ module Legion
                 )
                 if input
                   log.debug { "action=submit_relevance_input relevance=#{input.normalized_relevance.round(3)}" }
+                  { success: true, input: input.to_h }
                 else
                   log.warn { 'action=submit_relevance_input status=skipped reason=invalid_input_or_effect_type' }
+                  { success: false, reason: :invalid_input_or_effect_type }
                 end
-                { success: true, input: input.to_h }
               end
 
               def assess_input_relevance(input_id:, **)

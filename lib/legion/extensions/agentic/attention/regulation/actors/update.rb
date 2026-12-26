@@ -19,7 +19,7 @@ module Legion
               end
 
               def time(**)
-                seconds = Legion::Extensions::Agentic::Attention.settings[:regulation][:interval_seconds]
+                seconds = settings[:interval_seconds]
                 return seconds if seconds.is_a?(Numeric) && seconds.real? && seconds.finite? && seconds.positive?
 
                 raise ArgumentError, 'regulation.interval_seconds must be a positive finite number of seconds'
