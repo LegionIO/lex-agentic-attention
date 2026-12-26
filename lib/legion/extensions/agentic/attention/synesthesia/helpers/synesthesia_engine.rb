@@ -39,9 +39,6 @@ module Legion
                 update_mappings!(limit: Legion::Extensions::Agentic::Attention.settings[:synesthesia][:max_mappings], pending: mapping)
                 return { success: false, error: :capacity_full } unless @mappings.key?(mapping.id)
 
-                log.debug("[cognitive_synesthesia] mapping registered id=#{mapping.id[0..7]} " \
-                          "#{source_modality}->#{target_modality} strength=#{strength.round(2)}")
-
                 { success: true, mapping_id: mapping.id, source_modality: source_modality,
                   target_modality: target_modality }
               end
@@ -63,7 +60,6 @@ module Legion
                 @mappings.each_value(&:decay!)
                 removed = prune_weak_mappings!
 
-                log.debug("[cognitive_synesthesia] decay_mappings! removed=#{removed} remaining=#{@mappings.size}")
                 { success: true, mappings_removed: removed, mappings_remaining: @mappings.size }
               end
 
@@ -138,16 +134,12 @@ module Legion
               def fire_event(mapping, input)
                 mapping.activate!
                 intensity = mapping.strength.clamp(0.0, 1.0)
-                event = Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::SynestheticEvent.new(
+                Legion::Extensions::Agentic::Attention::Synesthesia::Helpers::SynestheticEvent.new(
                   mapping_id:    mapping.id,
                   source_input:  input,
                   target_output: build_target_output(mapping, input),
                   intensity:     intensity
                 )
-
-                log.debug("[cognitive_synesthesia] event fired id=#{event.id[0..7]} " \
-                          "mapping=#{mapping.id[0..7]} intensity=#{intensity.round(2)}")
-                event
               end
 
               def build_target_output(mapping, input)
@@ -173,6 +165,7 @@ module Legion
                 return if overflow <= 0
 
                 ids_to_prune = @mappings.min_by(overflow) { |_, m| m.strength }.map(&:first)
+                log.debug { "action=prune_mappings removed=#{ids_to_prune.size} limit=#{limit}" }
                 ids_to_prune.each { |id| @mappings.delete(id) }
               end
 

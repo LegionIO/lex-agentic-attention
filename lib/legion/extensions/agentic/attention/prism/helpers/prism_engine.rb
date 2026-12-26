@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,6 +9,8 @@ module Legion
         module Prism
           module Helpers
             class PrismEngine
+              include Legion::Logging::Helper
+
               def initialize
                 @beams      = {}
                 @components = {}
@@ -26,8 +30,8 @@ module Legion
 
                 beam.decompose!
                 beam.components.each { |c| @components["#{beam_id}:#{c.band}"] = c }
+                log.debug { "action=index_components indexed=#{@components.size} dominant_band=#{beam.dominant_band}" }
 
-                Legion::Logging.debug("[cognitive_prism] decompose: beam=#{beam_id[0..7]} components=#{beam.components.size} purity=#{beam.purity.round(4)}") # rubocop:disable Legion/HelperMigration/DirectLogging
                 {
                   success:         true,
                   beam_id:         beam_id,

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,6 +9,7 @@ module Legion
         module Economy
           module Runners
             module AttentionEconomy
+              include Legion::Logging::Helper
               include Legion::Extensions::Helpers::Lex if Legion::Extensions.const_defined?(:Helpers, false) &&
                                                           Legion::Extensions::Helpers.const_defined?(:Lex, false)
 
@@ -18,62 +21,71 @@ module Legion
                   cost:        cost,
                   roi:         roi
                 )
-                log.info("[attention] demand added: id=#{d.id} label=#{label} priority=#{priority} cost=#{cost}")
+                log.info { "action=add_demand priority=#{d.priority} cost=#{d.cost}" }
                 { created: true, demand: d.to_h }
               rescue ArgumentError => e
-                log.warn("[attention] add_demand failed: #{e.message}")
+                handle_exception(e, level: :warn, operation: :add_demand)
                 { created: false, reason: e.message }
               end
 
               def allocate_demand(demand_id:, amount: nil, **)
                 result = attention_budget.allocate(demand_id: demand_id, amount: amount)
                 if result[:allocated]
-                  log.info("[attention] allocated: demand_id=#{demand_id} amount=#{result[:amount]} remaining=#{result[:remaining]}")
+                  log.info { "action=allocate_demand amount=#{result[:amount]} remaining=#{result[:remaining]}" }
                 else
-                  log.debug("[attention] allocation failed: demand_id=#{demand_id} reason=#{result[:reason]}")
+                  log.debug { "action=allocate_demand status=skipped reason=#{result[:reason]}" }
                 end
                 result
               end
 
               def deallocate_demand(demand_id:, **)
                 result = attention_budget.deallocate(demand_id: demand_id)
-                log.debug("[attention] deallocated: demand_id=#{demand_id} freed=#{result[:freed]}")
+                if result[:deallocated]
+                  log.info { "action=deallocate_demand freed=#{result[:freed]} remaining=#{result[:remaining]}" }
+                else
+                  log.debug { "action=deallocate_demand status=skipped reason=#{result[:reason]}" }
+                end
                 result
               end
 
               def recover_budget(amount: nil, **)
                 opts   = amount ? { amount: amount } : {}
                 result = attention_budget.recover!(**opts)
-                log.debug("[attention] recovery: delta=#{result[:recovered]} spent=#{result[:spent]}")
+                log.debug { "action=recover_budget recovered=#{result[:recovered]} spent=#{result[:spent]}" } if result[:recovered].positive?
                 result
               end
 
               def prioritized_demands(**)
                 demands = attention_budget.prioritized_demands
-                log.debug("[attention] prioritized_demands: count=#{demands.size}")
+                log.debug { "action=prioritized_demands count=#{demands.size}" }
                 { demands: demands.map(&:to_h), count: demands.size }
               end
 
               def best_roi_demands(limit: 5, **)
                 demands = attention_budget.best_roi(limit: limit)
-                log.debug("[attention] best_roi: limit=#{limit} count=#{demands.size}")
+                log.debug { "action=best_roi_demands count=#{demands.size}" }
                 { demands: demands.map(&:to_h), count: demands.size }
               end
 
               def rebalance_budget(**)
                 result = attention_budget.rebalance
-                log.info("[attention] rebalance: freed=#{result[:rebalanced]} spent=#{result[:spent]}")
+                log.info { "action=rebalance_budget freed=#{result[:rebalanced]} spent=#{result[:spent]}" } if result[:rebalanced].positive?
                 result
               end
 
               def attention_economy_status(**)
                 report = attention_budget.budget_report
-                log.debug("[attention] economy status: utilization=#{report[:utilization]} demands=#{report[:demand_count]}")
+                log.debug do
+                  "action=attention_economy_status utilization=#{report[:utilization]} " \
+                    "demands=#{report[:demand_count]}"
+                end
                 report
               end
 
               def attention_snapshot(**)
-                attention_budget.to_h
+                state = attention_budget.to_h
+                log.debug { "action=attention_snapshot demands=#{state[:demand_count]} available=#{state[:available]}" }
+                state
               end
 
               private

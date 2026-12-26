@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.1.15] - 2026-12-26
+
+### Fixed
+- Return `success: false` when a relevance input is rejected so the dispatch fails the task instead of completing without storing the input.
+- Read each configured timer interval through the actor's injected settings scope instead of the root Attention module.
+
+## [0.1.14] - 2026-12-24
+
+### Fixed
+- Read Arousal, Feature Binding, Regulation, Schema and Signal Detection intervals from Legion Settings. Keep the original cadences and reject invalid intervals before scheduling.
+- Return `success: false` when a relevance input is rejected so the dispatch fails the task instead of completing without storing the input.
+- Read each configured timer interval through the actor's injected settings scope instead of the root Attention module.
+
+## [0.1.13] - 2026-12-22
+### Changed
+- Report attention decisions, observed salience, reference selection, rejection reasons and active maintenance through the native logger. Debug fields are computed lazily. Empty timers stay quiet.
+- Record manual focus changes and capacity refusals without logging domains, labels, exchanged text or record IDs. Route handled runner exceptions through `handle_exception`.
+
+## [0.1.12] - 2026-12-22
+### Fixed
+- Keep repeated or interleaved project observations from changing another project's attention score. Supply `domain_counts:` to score current signals using committed prior exposures and the current agenda. An empty map starts with no prior exposure. Omitting the keyword preserves standalone focus and habituation history.
+
 ## [0.1.11] - 2026-12-21
 ### Fixed
 - Keep empty Salience ticks at background urgency without changing the measured map, baseline, history or novelty. Ignore missing and unrelated inputs. Explicit zero readings still count as observations.

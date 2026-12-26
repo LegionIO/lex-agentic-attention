@@ -4,6 +4,68 @@ RSpec.describe Legion::Extensions::Agentic::Attention::Focus::Runners::Attention
   let(:client) { Legion::Extensions::Agentic::Attention::Focus::Client.new }
 
   describe '#filter_signals' do
+    context 'when the caller supplies scoped domain counts' do
+      let(:signal) { { source_type: :human_direct, domain: 'release_review', salience: 0.9 }.freeze }
+      let(:goal) { [{ domain: 'release_review', salience: 0.95 }.freeze].freeze }
+
+      def score(counts:, wonders: [], receiver: client, **)
+        receiver.filter_signals(signals: [signal], domain_counts: counts, active_wonders: wonders).dig(:filtered, 0, :attention_score)
+      end
+
+      it 'scores two projects independently across a replay and a fresh receiver' do
+        first = score(counts: {}, wonders: goal)
+        repeat = score(counts: { 'release_review' => 1 }, wonders: goal)
+        expect(first).to be_within(1e-12).of(0.6825)
+        expect(repeat).to be_within(1e-12).of(0.6625)
+        expect(score(counts: {})).to be_within(1e-12).of(0.54)
+        expect(score(counts: { release_review: 0 }, wonders: goal)).to eq(first)
+        other = Legion::Extensions::Agentic::Attention::Focus::Client.new
+        expect(score(counts: { release_review: 1 }, wonders: goal, receiver: other)).to eq(repeat)
+        expect(client.habituation_stats[:domains]).to be_empty
+      end
+
+      it 'never reads or advances receiver-local states in a scoped call' do
+        client.focus_on(domain: :release_review)
+        5.times { client.filter_signals(signals: [signal]) }
+        prior = client.attention_status
+        expect(score(counts: { elsewhere: 50 })).to be_within(1e-12).of(0.54)
+        expect(score(counts: { release_review: 2 })).to be_within(1e-12).of(0.50)
+        expect(client.attention_status).to eq(prior)
+        client.filter_signals(signals: [signal])
+        expect(client.habituation_stats[:domains]).to include(release_review: 0.6)
+      end
+
+      it 'uses each declared count once per signal without replaying an arbitrarily long history' do
+        counts = { release_review: 10**100 }.freeze
+        batch = [signal.merge(exchange_id: 'a'), signal.merge(exchange_id: 'b'), signal.merge(exchange_id: 'a')]
+        scored = client.filter_signals(signals: batch, domain_counts: counts)[:filtered]
+        expect(scored.map { |row| row[:exchange_id] }).to eq(%w[a b])
+        expect(scored.map { |row| row[:attention_score] }).to all(be_within(1e-12).of(0.38))
+        expect(scored.map { |row| row[:attention_tier] }).to eq(%i[peripheral peripheral])
+      end
+
+      it 'applies current novelty, configured decay and the exposure ceiling' do
+        policy = { habituation_rate: 0.25, habituation_decay: 0.125, habituation_ceiling: 0.5,
+                   novelty_reset_threshold: 0.5, novelty_reset_factor: 0.5 }
+        Legion::Settings.with_overlay(extensions: { agentic: { attention: { focus: policy } } }) do
+          expect(score(counts: { release_review: 1 })).to be_within(1e-12).of(0.495)
+          expect(score(counts: { release_review: 10 })).to be_within(1e-12).of(0.47)
+          result = client.filter_signals(signals: [signal.merge(novelty: 1.0)], domain_counts: { release_review: 10 })
+          expect(result.dig(:filtered, 0, :attention_score)).to be_within(1e-12).of(0.62)
+        end
+        Legion::Settings.with_overlay(extensions: { agentic: { attention: { focus: { habituation_rate: 0 } } } }) do
+          expect(score(counts: { release_review: 50 })).to eq(score(counts: {}))
+        end
+      end
+
+      it 'rejects ambiguous or invalid measurements without falling back to receiver state' do
+        [false, [], { nil => 0 }, { ' ' => 0 }, { ops: -1 }, { ops: 1.5 }, { ops: 1, 'ops' => 2 }].each do |invalid|
+          expect { score(counts: invalid) }.to raise_error(ArgumentError, /domain_counts/)
+        end
+        expect(client.habituation_stats[:domains]).to be_empty
+      end
+    end
+
     it 'returns empty result for empty input' do
       result = client.filter_signals(signals: [])
       expect(result[:filtered]).to eq([])
