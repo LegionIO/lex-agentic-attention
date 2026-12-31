@@ -10,7 +10,7 @@ module Legion
           module Runners
             module SensoryGating
               include Legion::Logging::Helper
-              include Helpers::Constants
+              include Legion::Extensions::Agentic::Attention::SensoryGating::Helpers::Constants
 
               include Legion::Extensions::Helpers::Lex if defined?(Legion::Extensions::Helpers::Lex)
 
@@ -21,6 +21,7 @@ module Legion
                   log.debug { "action=create_filter threshold=#{filter.effective_threshold}" }
                 else
                   log.warn { 'action=create_filter status=skipped reason=unknown_modality' }
+                  return { success: false, reason: :unknown_modality }
                 end
                 { success: true, filter: filter.to_h }
               end
@@ -90,7 +91,7 @@ module Legion
               private
 
               def default_engine
-                @default_engine ||= Helpers::GatingEngine.new
+                @default_engine ||= Legion::Extensions::Agentic::Attention::SensoryGating::Helpers::GatingEngine.new
               end
             end
           end

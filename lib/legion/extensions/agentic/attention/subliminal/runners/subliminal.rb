@@ -16,7 +16,7 @@ module Legion
                                           influence_target: :attention, engine: nil, **)
                 eng = engine || @default_engine
                 trace = eng.create_trace(content: content, trace_type: trace_type, domain: domain,
-                                         activation: activation || Helpers::Constants::DEFAULT_ACTIVATION,
+                                         activation: activation || Legion::Extensions::Agentic::Attention::Subliminal::Helpers::Constants::DEFAULT_ACTIVATION,
                                          influence_target: influence_target)
                 log.debug { "action=create_subliminal_trace activation=#{trace.activation}" }
                 { success: true, trace: trace.to_h }
@@ -24,7 +24,7 @@ module Legion
 
               def boost_trace(trace_id:, amount: nil, engine: nil, **)
                 eng = engine || @default_engine
-                trace = eng.boost_trace(trace_id: trace_id, amount: amount || Helpers::Constants::ACTIVATION_BOOST)
+                trace = eng.boost_trace(trace_id: trace_id, amount: amount || Legion::Extensions::Agentic::Attention::Subliminal::Helpers::Constants::ACTIVATION_BOOST)
                 unless trace
                   log.debug { 'action=boost_trace status=skipped reason=trace_not_found' }
                   return { success: false, error: 'trace not found' }
@@ -65,7 +65,9 @@ module Legion
               def influence_on(target:, engine: nil, **)
                 eng = engine || @default_engine
                 level = eng.influence_on(target: target)
-                label = Helpers::Constants.label_for(Helpers::Constants::INFLUENCE_LABELS, level)
+                label = Legion::Extensions::Agentic::Attention::Subliminal::Helpers::Constants.label_for(
+                  Legion::Extensions::Agentic::Attention::Subliminal::Helpers::Constants::INFLUENCE_LABELS, level
+                )
                 log.debug { "action=influence_on level=#{level} label=#{label}" }
                 { success: true, target: target, influence: level, label: label }
               end

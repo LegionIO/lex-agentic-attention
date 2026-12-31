@@ -17,14 +17,14 @@ module Legion
               # magnitude = |predicted - actual| * sensitivity * valence_weight, clamped to [0,1]
               def evaluate_surprise(domain:, predicted:, actual:, valence: :neutral, **)
                 sensitivity = habituation_model.sensitivity_for(domain)
-                valence_weight = Helpers::Constants::VALENCE_WEIGHTS.fetch(valence, 0.3)
+                valence_weight = Legion::Extensions::Agentic::Attention::Surprise::Helpers::Constants::VALENCE_WEIGHTS.fetch(valence, 0.3)
                 raw_diff       = (predicted.to_f - actual.to_f).abs
                 magnitude      = (raw_diff * sensitivity * valence_weight).clamp(0.0, 1.0)
 
-                threshold    = Helpers::Constants::SURPRISE_THRESHOLD
+                threshold    = Legion::Extensions::Agentic::Attention::Surprise::Helpers::Constants::SURPRISE_THRESHOLD
                 orienting    = should_orient?(domain, magnitude, threshold)
 
-                event = Helpers::SurpriseEvent.new(
+                event = Legion::Extensions::Agentic::Attention::Surprise::Helpers::SurpriseEvent.new(
                   domain:    domain,
                   predicted: predicted,
                   actual:    actual,
@@ -122,7 +122,7 @@ module Legion
               def reset_habituation(domain:, **)
                 old_sensitivity = habituation_model.sensitivity_for(domain)
                 # Sensitize repeatedly to push back toward 1.0
-                steps = ((1.0 - old_sensitivity) / Helpers::Constants::SENSITIZATION_RATE).ceil
+                steps = ((1.0 - old_sensitivity) / Legion::Extensions::Agentic::Attention::Surprise::Helpers::Constants::SENSITIZATION_RATE).ceil
                 steps.times { habituation_model.sensitize(domain) }
                 new_sensitivity = habituation_model.sensitivity_for(domain)
 
@@ -133,11 +133,11 @@ module Legion
               private
 
               def store
-                @store ||= Helpers::SurpriseStore.new
+                @store ||= Legion::Extensions::Agentic::Attention::Surprise::Helpers::SurpriseStore.new
               end
 
               def habituation_model
-                @habituation_model ||= Helpers::HabituationModel.new
+                @habituation_model ||= Legion::Extensions::Agentic::Attention::Surprise::Helpers::HabituationModel.new
               end
 
               def cooldowns
@@ -150,7 +150,7 @@ module Legion
               end
 
               def record_cooldown(domain)
-                cooldowns[domain] = Helpers::Constants::ORIENTING_COOLDOWN
+                cooldowns[domain] = Legion::Extensions::Agentic::Attention::Surprise::Helpers::Constants::ORIENTING_COOLDOWN
               end
 
               def on_cooldown?(domain)

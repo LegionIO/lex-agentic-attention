@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.16] - 2026-12-31
+
+### Fixed
+- Reject unsupported blindspot discovery methods, sensory modalities and switching task types without reporting a successful registration or changing stored state.
+- Propagate unexpected Spotlight programming errors instead of converting them into normal failure results.
+- Fully qualify sibling helper references in the runners changed by this release.
+
 ## [0.1.15] - 2026-12-26
 
 ### Fixed

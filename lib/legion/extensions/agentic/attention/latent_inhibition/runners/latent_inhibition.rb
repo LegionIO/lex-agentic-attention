@@ -74,7 +74,7 @@ module Legion
               private
 
               def default_engine
-                @default_engine ||= Helpers::InhibitionEngine.new
+                @default_engine ||= Legion::Extensions::Agentic::Attention::LatentInhibition::Helpers::InhibitionEngine.new
               end
             end
           end

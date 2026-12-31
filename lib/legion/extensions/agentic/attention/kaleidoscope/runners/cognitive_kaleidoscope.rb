@@ -46,7 +46,7 @@ module Legion
 
               def rotate(facet_id: nil, pattern_id: nil, degrees: nil, engine: nil, **)
                 eng = resolve_engine(engine)
-                deg = degrees || (Helpers::Constants::ROTATION_STEP * 360)
+                deg = degrees || (Legion::Extensions::Agentic::Attention::Kaleidoscope::Helpers::Constants::ROTATION_STEP * 360)
                 if pattern_id
                   p = eng.rotate_pattern(pattern_id: pattern_id, degrees: deg)
                   log.debug { "action=rotate target=pattern facets=#{p.facet_ids.size}" }
@@ -98,7 +98,7 @@ module Legion
               end
 
               def default_engine
-                @default_engine ||= Helpers::KaleidoscopeEngine.new
+                @default_engine ||= Legion::Extensions::Agentic::Attention::Kaleidoscope::Helpers::KaleidoscopeEngine.new
               end
             end
           end

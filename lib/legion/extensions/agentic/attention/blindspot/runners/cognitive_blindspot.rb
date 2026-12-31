@@ -14,7 +14,7 @@ module Legion
 
               def register_blindspot(domain:, discovered_by:, description:,
                                      severity: nil, **)
-                sev = severity || Helpers::Constants::DEFAULT_SEVERITY
+                sev = severity || Legion::Extensions::Agentic::Attention::Blindspot::Helpers::Constants::DEFAULT_SEVERITY
                 spot = engine.register_blindspot(
                   domain:        domain,
                   discovered_by: discovered_by,
@@ -25,6 +25,7 @@ module Legion
                   log.info { "action=register_blindspot severity=#{spot.severity}" }
                 else
                   log.warn { 'action=register_blindspot status=skipped reason=unknown_discovery_method' }
+                  return { success: false, reason: :unknown_discovery_method }
                 end
                 { success: true }.merge(spot.to_h)
               end
@@ -41,7 +42,7 @@ module Legion
               end
 
               def mitigate_blindspot(blindspot_id:, boost: nil, **)
-                b = boost || Helpers::Constants::SEVERITY_BOOST
+                b = boost || Legion::Extensions::Agentic::Attention::Blindspot::Helpers::Constants::SEVERITY_BOOST
                 result = engine.mitigate_blindspot(blindspot_id: blindspot_id, boost: b)
                 unless result[:found]
                   log.debug { 'action=mitigate_blindspot status=skipped reason=not_found' }

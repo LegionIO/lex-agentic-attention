@@ -109,7 +109,7 @@ module Legion
               private
 
               def detection_engine
-                @detection_engine ||= Helpers::DetectionEngine.new
+                @detection_engine ||= Legion::Extensions::Agentic::Attention::SignalDetection::Helpers::DetectionEngine.new
               end
             end
           end

@@ -91,7 +91,7 @@ module Legion
               private
 
               def attention_budget
-                @attention_budget ||= Helpers::AttentionBudget.new
+                @attention_budget ||= Legion::Extensions::Agentic::Attention::Economy::Helpers::AttentionBudget.new
               end
             end
           end

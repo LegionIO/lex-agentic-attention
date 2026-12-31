@@ -17,10 +17,12 @@ module Legion
               end
 
               def create_beam(domain:, content:, beam_id: nil)
-                raise ArgumentError, "MAX_BEAMS (#{Constants::MAX_BEAMS}) reached" if @beams.size >= Constants::MAX_BEAMS
+                if @beams.size >= Legion::Extensions::Agentic::Attention::Prism::Helpers::Constants::MAX_BEAMS
+                  raise ArgumentError, "MAX_BEAMS (#{Legion::Extensions::Agentic::Attention::Prism::Helpers::Constants::MAX_BEAMS}) reached"
+                end
 
                 id   = beam_id || SecureRandom.uuid
-                beam = Beam.new(beam_id: id, domain: domain, content: content)
+                beam = Legion::Extensions::Agentic::Attention::Prism::Helpers::Beam.new(beam_id: id, domain: domain, content: content)
                 @beams[id] = beam
                 { success: true, beam_id: id, domain: domain }
               end
@@ -50,7 +52,7 @@ module Legion
                 { success: true, synthesis: synthesis, active_count: active.size, total_count: selected.size }
               end
 
-              def attenuate_all!(rate: SpectralComponent::ATTENUATION_RATE_DEFAULT)
+              def attenuate_all!(rate: Legion::Extensions::Agentic::Attention::Prism::Helpers::SpectralComponent::ATTENUATION_RATE_DEFAULT)
                 count = 0
                 @beams.each_value do |beam|
                   beam.components.each do |c|

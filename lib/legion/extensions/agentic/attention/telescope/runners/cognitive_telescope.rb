@@ -115,7 +115,7 @@ module Legion
               end
 
               def default_engine
-                @default_engine ||= Helpers::ObservatoryEngine.new
+                @default_engine ||= Legion::Extensions::Agentic::Attention::Telescope::Helpers::ObservatoryEngine.new
               end
             end
           end

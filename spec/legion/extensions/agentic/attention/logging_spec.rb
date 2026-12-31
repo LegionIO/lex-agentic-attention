@@ -78,4 +78,31 @@ RSpec.describe Legion::Extensions::Agentic::Attention do
     expect(client).to receive(:handle_exception).with(instance_of(KeyError), level: :warn, operation: :compute_detector_sensitivity)
     expect(client.compute_detector_sensitivity(detector_id: 'unknown')).to eq(found: false, reason: :not_found)
   end
+
+  it 'rejects unsupported registration types without changing the receiver' do
+    blindspot = Legion::Extensions::Agentic::Attention::Blindspot::Client.new
+    gating = Legion::Extensions::Agentic::Attention::SensoryGating::Client.new
+    switching = Legion::Extensions::Agentic::Attention::Switching::Client.new
+    expect(blindspot.register_blindspot(domain: :work, discovered_by: :unsupported, description: 'test'))
+      .to eq(success: false, reason: :unknown_discovery_method)
+    expect(gating.create_filter(modality: :unsupported)).to eq(success: false, reason: :unknown_modality)
+    expect(switching.register_task(name: 'test', task_type: :unsupported)).to eq(success: false, reason: :unknown_task_type)
+    expect(blindspot.blindspot_stats[:total_blindspots]).to eq(0)
+    expect(gating.gating_report.dig(:report, :total_filters)).to eq(0)
+    expect(switching.status[:total_tasks]).to eq(0)
+  end
+
+  it 'propagates unexpected Spotlight programming errors' do
+    engine = Legion::Extensions::Agentic::Attention::Spotlight::Helpers::SpotlightEngine.new
+    client = Legion::Extensions::Agentic::Attention::Spotlight::Client.new(engine: engine)
+    allow(engine).to receive(:broaden).and_raise(NoMethodError, 'missing implementation')
+    expect { client.broaden_spotlight }.to raise_error(NoMethodError, 'missing implementation')
+  end
+
+  it 'keeps cognitive operations out of remote subscriptions and model tools' do
+    expect(described_class.remote_invocable?).to be false
+    expect(described_class.mcp_tools?).to be false
+    expect(described_class.mcp_tools_deferred?).to be false
+    expect(described_class.sticky_tools?).to be false
+  end
 end

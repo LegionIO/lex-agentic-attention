@@ -15,7 +15,7 @@ module Legion
 
               def stimulate(amount: nil, source: :unknown, **)
                 model = arousal_model
-                amount ||= Helpers::Constants::BOOST_FACTOR
+                amount ||= Legion::Extensions::Agentic::Attention::Arousal::Helpers::Constants::BOOST_FACTOR
                 new_level = model.stimulate(amount: amount, source: source)
                 log.debug { "action=stimulate level=#{new_level.round(3)} label=#{model.arousal_label}" }
                 {
@@ -28,7 +28,7 @@ module Legion
 
               def calm(amount: nil, **)
                 model = arousal_model
-                amount ||= Helpers::Constants::CALM_FACTOR
+                amount ||= Legion::Extensions::Agentic::Attention::Arousal::Helpers::Constants::CALM_FACTOR
                 new_level = model.calm(amount: amount)
                 log.debug { "action=calm level=#{new_level.round(3)} label=#{model.arousal_label}" }
                 {
@@ -99,7 +99,7 @@ module Legion
               private
 
               def arousal_model
-                @arousal_model ||= Helpers::ArousalModel.new
+                @arousal_model ||= Legion::Extensions::Agentic::Attention::Arousal::Helpers::ArousalModel.new
               end
 
               def compute_guidance(current, optimal)

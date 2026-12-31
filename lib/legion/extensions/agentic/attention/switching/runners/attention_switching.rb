@@ -19,6 +19,7 @@ module Legion
                   log.debug { "action=register_task complexity=#{task.complexity}" }
                 else
                   log.warn { 'action=register_task status=skipped reason=unknown_task_type' }
+                  return { success: false, reason: :unknown_task_type }
                 end
                 { success: true, task: task.to_h }
               end
@@ -116,7 +117,7 @@ module Legion
               private
 
               def default_engine
-                @default_engine ||= Helpers::SwitchingEngine.new
+                @default_engine ||= Legion::Extensions::Agentic::Attention::Switching::Helpers::SwitchingEngine.new
               end
             end
           end

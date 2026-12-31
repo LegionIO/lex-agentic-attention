@@ -10,7 +10,7 @@ module Legion
           module Runners
             module AttentionRegulation
               include Legion::Logging::Helper
-              include Helpers::Constants
+              include Legion::Extensions::Agentic::Attention::Regulation::Helpers::Constants
               include Legion::Extensions::Helpers::Lex if defined?(Legion::Extensions::Helpers::Lex)
 
               def add_attention_target(name:, domain: :general, salience: 0.5, **)
@@ -107,7 +107,7 @@ module Legion
               private
 
               def controller
-                @controller ||= Helpers::AttentionController.new
+                @controller ||= Legion::Extensions::Agentic::Attention::Regulation::Helpers::AttentionController.new
               end
             end
           end

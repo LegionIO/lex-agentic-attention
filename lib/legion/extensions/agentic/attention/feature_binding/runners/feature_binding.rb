@@ -99,7 +99,7 @@ module Legion
               private
 
               def field
-                @field ||= Helpers::BindingField.new
+                @field ||= Legion::Extensions::Agentic::Attention::FeatureBinding::Helpers::BindingField.new
               end
             end
           end

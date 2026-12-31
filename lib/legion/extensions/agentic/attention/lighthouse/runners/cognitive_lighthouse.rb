@@ -75,7 +75,7 @@ module Legion
               end
 
               def default_engine
-                @default_engine ||= Helpers::LighthouseEngine.new
+                @default_engine ||= Legion::Extensions::Agentic::Attention::Lighthouse::Helpers::LighthouseEngine.new
               end
             end
           end

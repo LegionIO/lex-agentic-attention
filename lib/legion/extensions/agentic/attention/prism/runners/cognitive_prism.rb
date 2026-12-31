@@ -48,7 +48,7 @@ module Legion
                 { success: false, error: e.message }
               end
 
-              def attenuate_all(rate: Helpers::SpectralComponent::ATTENUATION_RATE_DEFAULT, engine: nil, **)
+              def attenuate_all(rate: Legion::Extensions::Agentic::Attention::Prism::Helpers::SpectralComponent::ATTENUATION_RATE_DEFAULT, engine: nil, **)
                 prism = engine || default_engine
                 result = prism.attenuate_all!(rate: rate)
                 log.debug { "action=attenuate_all attenuated=#{result[:attenuated]}" } if result[:attenuated].positive?
@@ -91,7 +91,7 @@ module Legion
               private
 
               def default_engine
-                @default_engine ||= Helpers::PrismEngine.new
+                @default_engine ||= Legion::Extensions::Agentic::Attention::Prism::Helpers::PrismEngine.new
               end
             end
           end

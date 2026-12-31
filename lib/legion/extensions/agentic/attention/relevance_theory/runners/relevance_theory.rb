@@ -19,8 +19,8 @@ module Legion
                   content:           content,
                   input_type:        input_type.to_sym,
                   context:           context.to_sym,
-                  cognitive_effect:  cognitive_effect || Helpers::Constants::DEFAULT_EFFECT,
-                  processing_effort: processing_effort || Helpers::Constants::DEFAULT_EFFORT,
+                  cognitive_effect:  cognitive_effect || Legion::Extensions::Agentic::Attention::RelevanceTheory::Helpers::Constants::DEFAULT_EFFECT,
+                  processing_effort: processing_effort || Legion::Extensions::Agentic::Attention::RelevanceTheory::Helpers::Constants::DEFAULT_EFFORT,
                   effect_type:       (effect_type || :new_implication).to_sym,
                   source_id:         source_id
                 )
@@ -106,7 +106,7 @@ module Legion
               private
 
               def engine
-                @engine ||= Helpers::RelevanceEngine.new
+                @engine ||= Legion::Extensions::Agentic::Attention::RelevanceTheory::Helpers::RelevanceEngine.new
               end
             end
           end

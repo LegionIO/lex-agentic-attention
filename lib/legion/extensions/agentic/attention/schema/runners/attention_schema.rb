@@ -51,7 +51,7 @@ module Legion
               # Return the current qualitative attention state symbol
               def attention_state(**)
                 state = schema_model.attention_state
-                label = Helpers::Constants::ATTENTION_STATE_LABELS[state]
+                label = Legion::Extensions::Agentic::Attention::Schema::Helpers::Constants::ATTENTION_STATE_LABELS[state]
                 log.debug { "action=attention_state state=#{state}" }
                 { success: true, state: state, label: label }
               end
@@ -109,7 +109,7 @@ module Legion
               private
 
               def schema_model
-                @schema_model ||= Helpers::AttentionSchemaModel.new
+                @schema_model ||= Legion::Extensions::Agentic::Attention::Schema::Helpers::AttentionSchemaModel.new
               end
             end
           end
