@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'legion/extensions/actors/every'
+require 'legion/extensions/agentic/attention/settings'
 
 module Legion
   module Extensions
@@ -17,8 +18,11 @@ module Legion
                 'update_feature_binding'
               end
 
-              def time
-                30
+              def time(**)
+                seconds = settings[:interval_seconds]
+                return seconds if seconds.is_a?(Numeric) && seconds.real? && seconds.finite? && seconds.positive?
+
+                raise ArgumentError, 'feature_binding.interval_seconds must be a positive finite number of seconds'
               end
 
               def run_now?

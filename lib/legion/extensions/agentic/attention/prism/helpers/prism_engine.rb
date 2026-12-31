@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,16 +9,20 @@ module Legion
         module Prism
           module Helpers
             class PrismEngine
+              include Legion::Logging::Helper
+
               def initialize
                 @beams      = {}
                 @components = {}
               end
 
               def create_beam(domain:, content:, beam_id: nil)
-                raise ArgumentError, "MAX_BEAMS (#{Constants::MAX_BEAMS}) reached" if @beams.size >= Constants::MAX_BEAMS
+                if @beams.size >= Legion::Extensions::Agentic::Attention::Prism::Helpers::Constants::MAX_BEAMS
+                  raise ArgumentError, "MAX_BEAMS (#{Legion::Extensions::Agentic::Attention::Prism::Helpers::Constants::MAX_BEAMS}) reached"
+                end
 
                 id   = beam_id || SecureRandom.uuid
-                beam = Beam.new(beam_id: id, domain: domain, content: content)
+                beam = Legion::Extensions::Agentic::Attention::Prism::Helpers::Beam.new(beam_id: id, domain: domain, content: content)
                 @beams[id] = beam
                 { success: true, beam_id: id, domain: domain }
               end
@@ -26,8 +32,8 @@ module Legion
 
                 beam.decompose!
                 beam.components.each { |c| @components["#{beam_id}:#{c.band}"] = c }
+                log.debug { "action=index_components indexed=#{@components.size} dominant_band=#{beam.dominant_band}" }
 
-                Legion::Logging.debug("[cognitive_prism] decompose: beam=#{beam_id[0..7]} components=#{beam.components.size} purity=#{beam.purity.round(4)}") # rubocop:disable Legion/HelperMigration/DirectLogging
                 {
                   success:         true,
                   beam_id:         beam_id,
@@ -46,7 +52,7 @@ module Legion
                 { success: true, synthesis: synthesis, active_count: active.size, total_count: selected.size }
               end
 
-              def attenuate_all!(rate: SpectralComponent::ATTENUATION_RATE_DEFAULT)
+              def attenuate_all!(rate: Legion::Extensions::Agentic::Attention::Prism::Helpers::SpectralComponent::ATTENUATION_RATE_DEFAULT)
                 count = 0
                 @beams.each_value do |beam|
                   beam.components.each do |c|

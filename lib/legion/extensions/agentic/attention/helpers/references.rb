@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
 require 'legion/extensions/agentic/attention/settings'
 
 module Legion
@@ -11,6 +12,7 @@ module Legion
           # Queries, matches and evidence remain local to a single call.
           module References
             extend self
+            include Legion::Logging::Helper
             extend Legion::Settings::Helper
 
             # Fixed record format shared with Language and Memory.
@@ -33,17 +35,28 @@ module Legion
               references = settings[:references]
               validate!(references: references)
               words = references[:stop_words].to_set { |word| normalize(text: word) }
-              extract_cues(content: content, references: references, stop_words: words)
+              cues = extract_cues(content: content, references: references, stop_words: words)
+              log.debug { "action=reference_cues count=#{cues.size}" } if content.is_a?(String) && !content.empty?
+              cues
             end
 
             def rank_references(candidates:, cues:, limit:, recent_ids: [], **)
-              return [] unless candidates.is_a?(Array) && cues.is_a?(Array) && recent_ids.is_a?(Array)
-              return [] unless limit.is_a?(Integer) && limit.positive?
+              unless candidates.is_a?(Array) && cues.is_a?(Array) && recent_ids.is_a?(Array)
+                log.warn { 'action=rank_references status=skipped reason=invalid_collections' }
+                return []
+              end
+              unless limit.is_a?(Integer) && limit.positive?
+                log.debug { 'action=rank_references status=skipped reason=invalid_limit' }
+                return []
+              end
 
               references = settings[:references]
               validate!(references: references)
               rows = eligible_rows(candidates: candidates, max_bytes: references[:max_bytes])
-              return [] if rows.empty?
+              if rows.empty?
+                log.debug { 'action=rank_references status=skipped reason=no_eligible_rows' } unless candidates.empty?
+                return []
+              end
 
               words = references[:stop_words].to_set { |word| normalize(text: word) }
               query = cues.first(references[:max_cues]).flat_map do |cue|
@@ -52,7 +65,13 @@ module Legion
               recent = recent_ids.first(references[:max_recent]) & rows.map { |row| row[:id] }
               matches = rows.map { |row| matching_terms(row: row, query: query, references: references, stop_words: words) }
               ranked = ranked_ids(rows: rows, matches: matches, recent: recent)
-              select_ids(ranked: ranked, recent: recent, limit: [limit, references[:max_references]].min, recent_share: references[:recent_share])
+              selected = select_ids(ranked: ranked, recent: recent, limit: [limit, references[:max_references]].min,
+                                    recent_share: references[:recent_share])
+              log.debug do
+                "action=rank_references candidates=#{candidates.size} eligible=#{rows.size} matches=#{ranked.size} " \
+                  "recent_fallback=#{(selected - ranked).size} selected=#{selected.size}"
+              end
+              selected
             end
 
             # Callers that combine limits with another extension can validate before comparison.

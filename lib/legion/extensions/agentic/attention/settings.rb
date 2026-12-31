@@ -10,12 +10,12 @@ module Legion
 
         def self.default_settings(**)
           {
+            arousal: { interval_seconds: 30 }, feature_binding: { interval_seconds: 30 }, regulation: { interval_seconds: 60 },
+            schema: { interval_seconds: 30 }, signal_detection: { interval_seconds: 60 },
             focus:       {
-              capacity: 7, max_manual_focus: 3,
-              weights: { intrinsic: 0.3, goal_relevance: 0.3, novelty: 0.2, habituation: 0.2 },
-              spotlight_threshold: 0.7, peripheral_threshold: 0.4, background_threshold: 0.2,
-              default_novelty: 0.5, focus_boost: 0.3, wonder_weight: 0.5, default_wonder_salience: 0.5,
-              habituation_rate: 0.15, habituation_decay: 0.05, habituation_ceiling: 0.95,
+              capacity: 7, max_manual_focus: 3, weights: { intrinsic: 0.3, goal_relevance: 0.3, novelty: 0.2, habituation: 0.2 },
+              spotlight_threshold: 0.7, peripheral_threshold: 0.4, background_threshold: 0.2, default_novelty: 0.5, focus_boost: 0.3,
+              wonder_weight: 0.5, default_wonder_salience: 0.5, habituation_rate: 0.15, habituation_decay: 0.05, habituation_ceiling: 0.95,
               habituated_threshold: 0.5, novelty_reset_threshold: 0.5, novelty_reset_factor: 0.3
             },
             blink:       {

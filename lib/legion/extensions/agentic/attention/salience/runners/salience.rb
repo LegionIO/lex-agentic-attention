@@ -21,15 +21,17 @@ module Legion
                 # A timer has no input of its own. Keep its neutral response
                 # separate from the receiver's last measured state, including injected maps.
                 unless Legion::Extensions::Agentic::Attention::Salience::Helpers::SignalIntegrator.observed?(integrated_signals: integrated)
+                  log.debug { 'action=compute_salience status=skipped reason=no_observed_source' } if tick_results.is_a?(Hash) && tick_results.any?
                   return { success: true, overall: 0.0, urgency: :background, dominant_source: nil,
                            above_baseline: false, conflicts: [], sources: integrated, trend: :stable }
                 end
 
                 salience_map.update(integrated_signals: integrated)
 
-                log.debug("[salience] compute: overall=#{salience_map.overall_salience.round(3)} " \
-                          "urgency=#{salience_map.urgency_level} dominant=#{salience_map.dominant_source}")
-
+                log.debug do
+                  "action=compute_salience overall=#{salience_map.overall_salience.round(3)} urgency=#{salience_map.urgency_level} " \
+                    "dominant=#{salience_map.dominant_source}"
+                end
                 {
                   success:         true,
                   overall:         salience_map.overall_salience,
@@ -43,7 +45,7 @@ module Legion
               end
 
               def salience_status(**)
-                log.debug("[salience] status: urgency=#{salience_map.urgency_level} trend=#{salience_map.salience_trend}")
+                log.debug { "action=salience_status urgency=#{salience_map.urgency_level} trend=#{salience_map.salience_trend}" }
                 {
                   success:        true,
                   overall:        salience_map.overall_salience,
@@ -57,15 +59,21 @@ module Legion
 
               def salience_for(source:, **)
                 data = salience_map.current_map[source]
-                log.debug("[salience] salience_for: source=#{source} salience=#{data || 0.0}")
+                log.debug { "action=salience_for observed=#{!data.nil?} salience=#{data || 0.0}" }
                 { success: true, source: source, salience: data || 0.0, urgency: salience_map.urgency_level }
               end
 
               def salience_history(limit: Legion::Extensions::Agentic::Attention.settings[:salience][:history_limit], **)
-                { success: true, entries: salience_map.history.last(limit) }
+                entries = salience_map.history.last(limit)
+                log.debug { "action=salience_history count=#{entries.size}" }
+                { success: true, entries: entries }
               end
 
               def salience_stats(**)
+                log.debug do
+                  "action=salience_stats history=#{salience_map.history.size} " \
+                    "conflicts=#{salience_map.conflict_signals.size}"
+                end
                 {
                   success:        true,
                   overall:        salience_map.overall_salience,

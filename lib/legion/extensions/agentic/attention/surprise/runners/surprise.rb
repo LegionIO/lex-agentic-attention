@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'legion/logging'
+
 module Legion
   module Extensions
     module Agentic
@@ -7,6 +9,7 @@ module Legion
         module Surprise
           module Runners
             module Surprise
+              include Legion::Logging::Helper
               include Legion::Extensions::Helpers::Lex if Legion::Extensions.const_defined?(:Helpers, false) &&
                                                           Legion::Extensions::Helpers.const_defined?(:Lex, false)
 
@@ -14,14 +17,14 @@ module Legion
               # magnitude = |predicted - actual| * sensitivity * valence_weight, clamped to [0,1]
               def evaluate_surprise(domain:, predicted:, actual:, valence: :neutral, **)
                 sensitivity = habituation_model.sensitivity_for(domain)
-                valence_weight = Helpers::Constants::VALENCE_WEIGHTS.fetch(valence, 0.3)
+                valence_weight = Legion::Extensions::Agentic::Attention::Surprise::Helpers::Constants::VALENCE_WEIGHTS.fetch(valence, 0.3)
                 raw_diff       = (predicted.to_f - actual.to_f).abs
                 magnitude      = (raw_diff * sensitivity * valence_weight).clamp(0.0, 1.0)
 
-                threshold    = Helpers::Constants::SURPRISE_THRESHOLD
+                threshold    = Legion::Extensions::Agentic::Attention::Surprise::Helpers::Constants::SURPRISE_THRESHOLD
                 orienting    = should_orient?(domain, magnitude, threshold)
 
-                event = Helpers::SurpriseEvent.new(
+                event = Legion::Extensions::Agentic::Attention::Surprise::Helpers::SurpriseEvent.new(
                   domain:    domain,
                   predicted: predicted,
                   actual:    actual,
@@ -33,13 +36,12 @@ module Legion
                 store.record(event)
                 habituation_model.habituate(domain)
 
-                if orienting
-                  record_cooldown(domain)
-                  log.debug("[surprise] orienting response triggered: domain=#{domain} magnitude=#{magnitude.round(3)}")
-                else
-                  log.debug("[surprise] surprise recorded: domain=#{domain} magnitude=#{magnitude.round(3)} orienting=false")
-                end
+                record_cooldown(domain) if orienting
 
+                log.debug do
+                  "action=evaluate_surprise magnitude=#{magnitude.round(3)} " \
+                    "threshold=#{threshold} orienting=#{orienting}"
+                end
                 { success: true, surprise_event: event.to_h, orienting_triggered: orienting }
               end
 
@@ -65,8 +67,13 @@ module Legion
                 tick_cooldowns
 
                 orienting_count = events.count { |e| e[:orienting] }
-                log.debug("[surprise] tick update: evaluated=#{events.size} orienting=#{orienting_count}")
 
+                if predictions.any?
+                  log.debug do
+                    "action=update_surprise evaluated=#{events.size} skipped=#{predictions.size - events.size} " \
+                      "orienting=#{orienting_count}"
+                  end
+                end
                 {
                   success:         true,
                   evaluated:       events.size,
@@ -80,8 +87,7 @@ module Legion
                 top     = store.most_surprising(1).first
                 avg_mag = stats[:average_magnitude]
 
-                log.debug("[surprise] stats: total=#{stats[:total_events]} domains=#{stats[:domain_count]}")
-
+                log.debug { "action=surprise_stats events=#{stats[:total_events]} domains=#{stats[:domain_count]}" }
                 {
                   success:                true,
                   total_events:           stats[:total_events],
@@ -97,8 +103,7 @@ module Legion
                 baseline    = store.baseline_for(domain)
                 domain_events = store.by_domain(domain)
 
-                log.debug("[surprise] domain_sensitivity: domain=#{domain} sensitivity=#{sensitivity.round(3)}")
-
+                log.debug { "action=domain_sensitivity sensitivity=#{sensitivity.round(3)} events=#{domain_events.size}" }
                 {
                   success:     true,
                   domain:      domain,
@@ -110,30 +115,29 @@ module Legion
 
               def recent_surprises(count: 10, **)
                 events = store.recent(count)
-                log.debug("[surprise] recent_surprises: count=#{events.size}")
+                log.debug { "action=recent_surprises count=#{events.size}" }
                 { success: true, events: events.map(&:to_h), count: events.size }
               end
 
               def reset_habituation(domain:, **)
                 old_sensitivity = habituation_model.sensitivity_for(domain)
                 # Sensitize repeatedly to push back toward 1.0
-                steps = ((1.0 - old_sensitivity) / Helpers::Constants::SENSITIZATION_RATE).ceil
+                steps = ((1.0 - old_sensitivity) / Legion::Extensions::Agentic::Attention::Surprise::Helpers::Constants::SENSITIZATION_RATE).ceil
                 steps.times { habituation_model.sensitize(domain) }
                 new_sensitivity = habituation_model.sensitivity_for(domain)
 
-                log.debug("[surprise] reset_habituation: domain=#{domain} #{old_sensitivity.round(3)} -> #{new_sensitivity.round(3)}")
-
+                log.info { "action=reset_habituation before=#{old_sensitivity.round(3)} after=#{new_sensitivity.round(3)}" }
                 { success: true, domain: domain, old_sensitivity: old_sensitivity.round(4), new_sensitivity: new_sensitivity.round(4) }
               end
 
               private
 
               def store
-                @store ||= Helpers::SurpriseStore.new
+                @store ||= Legion::Extensions::Agentic::Attention::Surprise::Helpers::SurpriseStore.new
               end
 
               def habituation_model
-                @habituation_model ||= Helpers::HabituationModel.new
+                @habituation_model ||= Legion::Extensions::Agentic::Attention::Surprise::Helpers::HabituationModel.new
               end
 
               def cooldowns
@@ -146,7 +150,7 @@ module Legion
               end
 
               def record_cooldown(domain)
-                cooldowns[domain] = Helpers::Constants::ORIENTING_COOLDOWN
+                cooldowns[domain] = Legion::Extensions::Agentic::Attention::Surprise::Helpers::Constants::ORIENTING_COOLDOWN
               end
 
               def on_cooldown?(domain)
